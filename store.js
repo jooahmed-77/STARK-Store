@@ -340,55 +340,91 @@ window.STARK_DB = (() => {
     };
   }
 
-  async function createDemoOrder(item) {
-    const qty = Math.max(1, Number(item.qty || 1));
-    const price = Number(item.price || 0);
-    const order = {
-      id: uid("ord"),
-      code: "STK-" + Math.floor(100000 + Math.random() * 900000),
-      at: new Date().toISOString(),
-      status: "new",
-      name: "Demo Customer",
-      phone: "01000000000",
-      email: "demo@stark.eg",
-      address: "Maadi, Cairo",
-      payment: "Cash on Delivery (COD)",
-      total: price * qty,
-      items: [
+  async function createDemoOrder(payload = {}) {
+    const hasFullOrder = Boolean(
+      payload && (payload.customerName || payload.phone || payload.address || payload.governorate || Array.isArray(payload.items))
+    );
+
+    let itemsList = [];
+    if (Array.isArray(payload.items) && payload.items.length) {
+      itemsList = payload.items.map((it) => ({
+        title: it.title || it.name || "Product",
+        colorName: it.colorName || "Default",
+        size: it.size || "ONE SIZE",
+        qty: Math.max(1, Number(it.qty || 1)),
+        price: Number(it.price || 0),
+        img: it.img || it.image || ""
+      }));
+    } else {
+      const qty = Math.max(1, Number(payload.qty || 1));
+      const price = Number(payload.price || 0);
+      itemsList = [
         {
-          title: item.title || "Product",
-          colorName: item.colorName || "Default",
-          size: item.size || "ONE SIZE",
+          title: payload.title || payload.name || "Product",
+          colorName: payload.colorName || "Default",
+          size: payload.size || "ONE SIZE",
           qty,
           price,
-          img: item.img || ""
+          img: payload.img || payload.image || ""
         }
-      ]
+      ];
+    }
+
+    const computedTotal =
+      payload.total !== undefined && payload.total !== null
+        ? Number(payload.total || 0)
+        : itemsList.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.qty || 1), 0);
+
+    const govPart = String(payload.governorate || "").trim();
+    const addrPart = String(payload.address || "").trim();
+    const combinedAddress =
+      govPart && addrPart
+        ? `${govPart} - ${addrPart}`
+        : govPart || addrPart || (hasFullOrder ? "" : "Maadi, Cairo");
+
+    const order = {
+      id: uid("ord"),
+      code: String(payload.orderNumber || payload.code || ("ORD-" + Math.floor(100000 + Math.random() * 900000))),
+      at: payload.createdAt || new Date().toISOString(),
+      status: String(payload.status || "new"),
+      name: String(payload.customerName || payload.name || (hasFullOrder ? "" : "Demo Customer")).trim(),
+      phone: String(payload.phone || (hasFullOrder ? "" : "01000000000")).trim(),
+      email: String(payload.email || "").trim(),
+      address: combinedAddress,
+      payment: String(payload.payment || "Cash on Delivery (COD)").trim(),
+      total: computedTotal,
+      items: itemsList
     };
 
-    state.orders = [order, ...state.orders];
+    // تجنب التكرار لو نفس رقم الأوردر متسجل بالفعل في الكاش المحلي
+    const filteredExisting = state.orders.filter((o) => o.code !== order.code);
+    state.orders = [order, ...filteredExisting];
     writeLocal(LOCAL_KEYS.orders, state.orders);
 
     if (isConfigured()) {
-      await restRequest("/orders", {
-        method: "POST",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify([
-          {
-            id: order.id,
-            code: order.code,
-            status: order.status,
-            name: order.name,
-            phone: order.phone,
-            email: order.email,
-            address: order.address,
-            payment: order.payment,
-            total: order.total,
-            items: order.items,
-            created_at: order.at
-          }
-        ])
-      });
+      try {
+        await restRequest("/orders", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify([
+            {
+              id: order.id,
+              code: order.code,
+              status: order.status,
+              name: order.name,
+              phone: order.phone,
+              email: order.email,
+              address: order.address,
+              payment: order.payment,
+              total: order.total,
+              items: order.items,
+              created_at: order.at
+            }
+          ])
+        });
+      } catch (err) {
+        state.lastError = err && err.message ? err.message : "Failed to save order to Supabase.";
+      }
     }
     return order;
   }
