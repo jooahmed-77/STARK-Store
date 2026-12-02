@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Product Details — STARK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="header">
+    <a href="index.html" class="logo">STARK</a>
+    <div class="header-icons">
+      <a class="icon-btn" href="admin.html" aria-label="Admin Dashboard">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      </a>
+      <button class="icon-btn cart" id="bagOpenBtn" type="button" aria-label="Bag">
+        <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>
+        <b id="bagCount">0</b>
+      </button>
+    </div>
+  </header>
+
+  <main class="pdp-wrap">
+    <a href="index.html#trending" class="pdp-back">← Back to Store</a>
+    <div id="pdpContent"></div>
+
+    <section class="related-sec">
+      <h2>You May Also Like</h2>
+      <div class="grid" id="relatedGrid"></div>
+    </section>
+  </main>
+
+  <!-- Right Slide-Over Bag Drawer -->
+  <aside class="bag-drawer" id="bagModal" aria-hidden="true">
+    <div class="bag-panel" id="bagBox" role="dialog" aria-modal="true" aria-label="Your Bag"></div>
+  </aside>
+
+  <!-- Checkout Form Modal -->
+  <div class="modal" id="checkoutModal" aria-hidden="true">
+    <div class="cart-box checkout-box" id="checkoutBox" role="dialog" aria-modal="true" aria-label="Order Checkout"></div>
+  </div>
+
+  <script src="store.js"></script>
+  <script>
+    const BAG_KEY = "stark_bag_v1";
+    const ORDERS_FALLBACK_KEY = "stark_orders_v1";
+    const EGYPT_GOVERNORATES = [
+      "Cairo", "Giza", "Alexandria", "Qalyubia", "Dakahlia", "Sharqia",
+      "Gharbia", "Monufia", "Kafr El Sheikh", "Beheira", "Damietta",
+      "Port Said", "Ismailia", "Suez", "Red Sea", "Fayoum", "Beni Suef",
+      "Minya", "Assiut", "Sohag", "Qena", "Luxor", "Aswan", "New Valley",
+      "Matruh", "North Sinai", "South Sinai"
+    ];
+
+    const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
+    const priceHTML = (p) =>
+      p.price
+        ? `${fmt(p.price)}${p.oldPrice ? ` <s>${fmt(p.oldPrice)}</s>` : ""}`
+        : `<span class="soon">Price coming soon</span>`;
+
+    function readBag() {
+      try {
+        return JSON.parse(localStorage.getItem(BAG_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+    function writeBag(items) {
+      localStorage.setItem(BAG_KEY, JSON.stringify(items));
+    }
+    function updateBagBadge() {
+      const el = document.getElementById("bagCount");
+      if (el) {
+        el.textContent = readBag().reduce((s, i) => s + Number(i.qty || 1), 0);
+      }
+    }
+
+    const bagModal = document.getElementById("bagModal");
+    const bagBox = document.getElementById("bagBox");
+    const checkoutModal = document.getElementById("checkoutModal");
+    const checkoutBox = document.getElementById("checkoutBox");
+
+    function syncLock() {
+      const hasOpen = bagModal?.classList.contains("open") || checkoutModal?.classList.contains("open");
+      document.body.classList.toggle("lock", Boolean(hasOpen));
+    }
+
+    function generateOrderNumber() {
+      const randomPart = Math.floor(1000 + Math.random() * 9000);
+      const timePart = Date.now().toString().slice(-4);
+      return `ORD-${timePart}${randomPart}`;
+    }
+
+    function saveFallbackOrder(orderRecord) {
+      try {
+        const existing = JSON.parse(localStorage.getItem(ORDERS_FALLBACK_KEY) || "[]");
+        existing.unshift(orderRecord);
+        localStorage.setItem(ORDERS_FALLBACK_KEY, JSON.stringify(existing));
+      } catch {}
+    }
+
+    async function persistOrderToAdmin(orderPayload) {
+      saveFallbackOrder(orderPayload);
+      if (window.STARK_DB?.createDemoOrder) {
+        try {
+          await window.STARK_DB.createDemoOrder(orderPayload);
+        } catch {
+          try {
+            await window.STARK_DB.createDemoOrder({
+              ...orderPayload.items[0],
+              orderNumber: orderPayload.orderNumber,
+              customerName: orderPayload.customerName,
+              phone: orderPayload.phone,
+              address: orderPayload.address,
+              governorate: orderPayload.governorate,
+              items: orderPayload.items,
+              total: orderPayload.total
+            });
+          } catch {}
+        }
+      }
+    }
+
+    function openCheckoutModal() {
+      const items = readBag();
+      if (!items.length || !checkoutModal || !checkoutBox) return;
+
+      const subtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+
+      checkoutBox.innerHTML = `
+        <button class="x" type="button" id="closeCheckoutX" aria-label="Close checkout">×</button>
+        <h3 style="margin-bottom:4px;">Complete Your Order</h3>
+        <p class="muted">Enter your details to place your order.</p>
+
+        <form id="checkoutForm" class="checkout-form">
+          <div class="field-group">
+            <label for="custName">الاسم / Full Name *</label>
+            <input type="text" id="custName" name="customerName" placeholder="Enter your full name" required>
+          </div>
+
+          <div class="field-group">
+            <label for="custPhone">رقم التلفون / Phone Number *</label>
+            <input type="tel" id="custPhone" name="phone" placeholder="01xxxxxxxxx" required>
+          </div>
+
+          <div class="field-group">
+            <label for="custGov">المحافظة / Governorate *</label>
+            <select id="custGov" name="governorate" required>
+              <option value="">Select Governorate</option>
+              ${EGYPT_GOVERNORATES.map((gov) => `<option value="${gov}">${gov}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="custAddress">العنوان / Address *</label>
+            <input type="text" id="custAddress" name="address" placeholder="Street, building, floor, apartment..." required>
+          </div>
+
+          <div class="checkout-summary">
+            <div style="font-weight:700;margin-bottom:6px;">Order Items (${items.length})</div>
+            ${items
+              .map(
+                (item) => `
+                  <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;">
+                    <span>${item.title || item.name || "Item"} (${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1})</span>
+                    <b>${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
+                  </div>`
+              )
+              .join("")}
+            <div class="cart-total">
+              <span>Total</span>
+              <span>${fmt(subtotal)}</span>
+            </div>
+          </div>
+
+          <p id="checkoutErr" style="color:#b91c1c;font-size:14px;font-weight:700;min-height:18px;"></p>
+
+          <button type="submit" class="btn btn-dark" id="confirmOrderBtn" style="width:100%;">CONFIRM ORDER</button>
+        </form>
+      `;
+
+      document.getElementById("closeCheckoutX")?.addEventListener("click", closeCheckoutModal);
+
+      document.getElementById("checkoutForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const customerName = document.getElementById("custName")?.value.trim() || "";
+        const phone = document.getElementById("custPhone")?.value.trim() || "";
+        const governorate = document.getElementById("custGov")?.value.trim() || "";
+        const address = document.getElementById("custAddress")?.value.trim() || "";
+        const errEl = document.getElementById("checkoutErr");
+        const submitBtn = document.getElementById("confirmOrderBtn");
+
+        if (!customerName || !phone || !governorate || !address) {
+          if (errEl) errEl.textContent = "Please fill in Name, Phone, Governorate, and Address.";
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "PLACING ORDER...";
+        }
+
+        const orderNumber = generateOrderNumber();
+        const orderRecord = {
+          orderNumber,
+          customerName,
+          phone,
+          governorate,
+          address,
+          items: items.map((it) => ({
+            id: it.id || "",
+            title: it.title || it.name || "Product",
+            colorName: it.colorName || "",
+            size: it.size || "",
+            qty: Number(it.qty || 1),
+            price: Number(it.price || 0),
+            img: it.img || it.image || ""
+          })),
+          total: subtotal,
+          status: "New",
+          createdAt: new Date().toISOString()
+        };
+
+        await persistOrderToAdmin(orderRecord);
+        writeBag([]);
+        updateBagBadge();
+
+        checkoutBox.innerHTML = `
+          <button class="x" type="button" id="closeOrderDoneX" aria-label="Close">×</button>
+          <h3 style="margin-bottom:6px;">Order Confirmed</h3>
+          <p class="muted">Your order has been sent to the store dashboard.</p>
+
+          <div class="order-badge-box">
+            <div class="muted" style="font-size:13px;font-weight:700;text-transform:uppercase;">Order Number</div>
+            <div class="order-code">${orderNumber}</div>
+          </div>
+
+          <div class="checkout-summary">
+            <div><b>Name:</b> ${customerName}</div>
+            <div><b>Phone:</b> ${phone}</div>
+            <div><b>Governorate:</b> ${governorate}</div>
+            <div><b>Address:</b> ${address}</div>
+            <div style="margin-top:6px;"><b>Total:</b> ${fmt(subtotal)}</div>
+          </div>
+
+          <button type="button" class="btn btn-dark" id="doneOrderBtn" style="margin-top:14px;width:100%;">DONE</button>
+        `;
+
+        document.getElementById("closeOrderDoneX")?.addEventListener("click", closeCheckoutModal);
+        document.getElementById("doneOrderBtn")?.addEventListener("click", closeCheckoutModal);
+      });
+
+      checkoutModal.classList.add("open");
+      checkoutModal.setAttribute("aria-hidden", "false");
+      syncLock();
+    }
+
+    function closeCheckoutModal() {
+      if (!checkoutModal) return;
+      checkoutModal.classList.remove("open");
+      checkoutModal.setAttribute("aria-hidden", "true");
+      syncLock();
+    }
+
+    function openBag(goToCheckout = false) {
+      if (goToCheckout) {
+        closeBag();
+        openCheckoutModal();
+        return;
+      }
+
+      const items = readBag();
+      const total = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+      bagBox.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <h3>Your Bag (${items.reduce((s, i) => s + Number(i.qty || 1), 0)})</h3>
+          <button class="x" type="button" id="closeBagX" aria-label="Close bag" style="position:static;">×</button>
+        </div>
+        ${
+          items.length
+            ? `
+              <div class="bag-items">
+                ${items
+                  .map((item, idx) => {
+                    const thumbSrc = item.img || item.image || "";
+                    return `
+                      <div class="bag-card">
+                        ${thumbSrc ? `<img class="bag-thumb" src="${thumbSrc}" alt="${item.title || "Product"}">` : `<div class="bag-thumb"></div>`}
+                        <div>
+                          <b style="display:block;font-size:15px;">${item.title || item.name || "Product"}</b>
+                          <div class="muted" style="font-size:13px;margin:2px 0 6px;">${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1}</div>
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                            <b style="font-size:15px;">${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
+                            <button type="button" class="btn btn-dark small rm-item" data-idx="${idx}">Remove</button>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+              <div class="bag-footer">
+                <div class="cart-total"><span>Total</span><span>${fmt(total)}</span></div>
+                <button type="button" class="btn btn-dark" id="openCheckoutFromBagBtn" style="margin-top:14px;width:100%;">BUY / CHECKOUT</button>
+              </div>
+            `
+            : `<p class="muted" style="margin-top:18px;">Your bag is empty.</p>`
+        }
+      `;
+
+      document.getElementById("closeBagX")?.addEventListener("click", closeBag);
+      bagBox.querySelectorAll(".rm-item").forEach((b) => {
+        b.addEventListener("click", () => {
+          const next = readBag();
+          next.splice(Number(b.dataset.idx), 1);
+          writeBag(next);
+          updateBagBadge();
+          openBag(false);
+        });
+      });
+
+      document.getElementById("openCheckoutFromBagBtn")?.addEventListener("click", () => {
+        closeBag();
+        openCheckoutModal();
+      });
+
+      bagModal.classList.add("open");
+      bagModal.setAttribute("aria-hidden", "false");
+      syncLock();
+    }
+
+    function closeBag() {
+      bagModal.classList.remove("open");
+      bagModal.setAttribute("aria-hidden", "true");
+      syncLock();
+    }
+
+    document.getElementById("bagOpenBtn")?.addEventListener("click", () => openBag(false));
+    bagModal?.addEventListener("click", (e) => {
+      if (e.target === bagModal) closeBag();
+    });
+    checkoutModal?.addEventListener("click", (e) => {
+      if (e.target === checkoutModal) closeCheckoutModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeCheckoutModal();
+        closeBag();
+      }
+    });
+
+    function getImages(p) {
+      if (Array.isArray(p.images) && p.images.length) return p.images;
+      const cImgs = (p.colors || []).map((c) => c.img).filter(Boolean);
+      if (cImgs.length) return [...new Set(cImgs)];
+      return p.image ? [p.image] : [];
+    }
+
+    (async () => {
+      updateBagBadge();
+      const all = window.STARK_DB ? (await window.STARK_DB.init([]), window.STARK_DB.getProducts()) : [];
+      const params = new URLSearchParams(window.location.search);
+      const idParam = params.get("id");
+      let product = all.find((x) => String(x.id) === String(idParam));
+      if (!product && idParam !== null && !Number.isNaN(Number(idParam))) {
+        product = all[Number(idParam)];
+      }
+      if (!product) product = all[0];
+
+      const container = document.getElementById("pdpContent");
+      if (!product || !container) {
+        if (container) container.innerHTML = `<p class="muted">Product not found.</p>`;
+        return;
+      }
+
+      const imgs = getImages(product);
+      const colors = Array.isArray(product.colors) && product.colors.length ? product.colors : [{ name: "Default", hex: "#111111", img: imgs[0] || "" }];
+      const sizes = Array.isArray(product.sizes) && product.sizes.length ? product.sizes : ["ONE SIZE"];
+      let activeColor = colors[0].name;
+      let activeSize = sizes[0];
+      let mainIdx = 0;
+
+      function updateStockText() {
+        const el = document.getElementById("pdpStock");
+        if (!el) return;
+        const inv = product.inventory || {};
+        const key = `${activeColor}::${activeSize}`;
+        if (Object.prototype.hasOwnProperty.call(inv, key)) {
+          const qty = Number(inv[key] || 0);
+          el.textContent = qty > 0 ? `Stock (${activeColor} · ${activeSize}): ${qty} available` : `Out of stock (${activeColor} · ${activeSize})`;
+        } else {
+          el.textContent = "";
+        }
+      }
+
+      function renderGallery() {
+        const gal = document.getElementById("pdpGallery");
+        if (!gal) return;
+        const src = imgs[mainIdx] || imgs[0] || "";
+        gal.innerHTML = src
+          ? `<img src="${src}" alt="${product.title}" style="width:100%;height:100%;object-fit:cover;display:block;">`
+          : "";
+      }
+
+      container.innerHTML = `
+        <div class="pdp-main">
+          <div class="pdp-gallery" id="pdpGallery"></div>
+          <div class="pdp-details">
+            <p class="tag">${product.category || product.tag || "STARK"}</p>
+            <h1>${product.title || product.name}</h1>
+            <div class="pdp-price">${priceHTML(product)}</div>
+            <p class="pdp-desc">${product.description || "Designed with STARK street standards."}</p>
+
+            <div class="opt">
+              <b>Color: <span id="pdpColName">${activeColor}</span></b>
+              <div class="opts">
+                ${colors
+                  .map(
+                    (c, idx) =>
+                      `<button type="button" class="sw ${idx === 0 ? "on" : ""}" data-color="${c.name}" data-img="${c.img || ""}" style="background:${c.hex || "#111111"}" aria-label="${c.name}"></button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+
+            <div class="opt">
+              <b>Size</b>
+              <div class="opts">
+                ${sizes
+                  .map((sz, idx) => `<button type="button" class="sz ${idx === 0 ? "on" : ""}" data-size="${sz}">${sz}</button>`)
+                  .join("")}
+              </div>
+            </div>
+
+            <p class="stock-info" id="pdpStock"></p>
+
+            <div class="pdp-actions">
+              <button type="button" class="btn btn-outline" id="addToBagBtn">ADD TO BAG</button>
+              <button type="button" class="btn btn-dark" id="buyNowBtn">BUY NOW</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderGallery();
+      updateStockText();
+
+      container.querySelectorAll(".sw").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          container.querySelectorAll(".sw").forEach((b) => b.classList.remove("on"));
+          btn.classList.add("on");
+          activeColor = btn.dataset.color;
+          document.getElementById("pdpColName").textContent = activeColor;
+          if (btn.dataset.img) {
+            const found = imgs.indexOf(btn.dataset.img);
+            if (found >= 0) {
+              mainIdx = found;
+              renderGallery();
+            }
+          }
+          updateStockText();
+        });
+      });
+
+      container.querySelectorAll(".sz").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          container.querySelectorAll(".sz").forEach((b) => b.classList.remove("on"));
+          btn.classList.add("on");
+          activeSize = btn.dataset.size;
+          updateStockText();
+        });
+      });
+
+      function pushCurrentToBag() {
+        const bag = readBag();
+        const title = product.title || product.name;
+        const found = bag.find((i) => i.title === title && i.colorName === activeColor && i.size === activeSize);
+        if (found) found.qty += 1;
+        else {
+          bag.push({
+            id: product.id || "",
+            title,
+            colorName: activeColor,
+            size: activeSize,
+            qty: 1,
+            price: product.price || 0,
+            img: imgs[0] || ""
+          });
+        }
+        writeBag(bag);
+        updateBagBadge();
+      }
+
+      document.getElementById("addToBagBtn")?.addEventListener("click", (e) => {
+        pushCurrentToBag();
+        const b = e.currentTarget;
+        b.textContent = "ADDED TO BAG ✓";
+        setTimeout(() => {
+          b.textContent = "ADD TO BAG";
+        }, 1100);
+      });
+
+      document.getElementById("buyNowBtn")?.addEventListener("click", () => {
+        pushCurrentToBag();
+        openBag(true);
+      });
+
+      const relGrid = document.getElementById("relatedGrid");
+      const others = all.filter((x) => x !== product).slice(0, 4);
+      if (relGrid && others.length) {
+        relGrid.innerHTML = others
+          .map((item) => {
+            const img = getImages(item)[0] || "";
+            const link = `product.html?id=${encodeURIComponent(item.id || "")}`;
+            return `
+              <article class="card">
+                <a class="thumb" href="${link}">
+                  ${img ? `<img src="${img}" alt="${item.title}" style="width:100%;height:100%;object-fit:cover;display:block;">` : ""}
+                </a>
+                <h4><a href="${link}">${item.title || item.name}</a></h4>
+                <div class="price">${priceHTML(item)}</div>
+                <div class="more"><a class="card-btn" href="${link}">View details</a></div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,447 @@
+window.STARK_DB = (() => {
+  // حط رابط المشروع ومفتاح anon public من Supabase هنا
+  const RAW_SUPABASE_URL = "https://qvtndcwtawnskuhhojzm.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_lmzdir_e0M_caIFC8Pvuzg_FmY4OkOl";
+  const STORAGE_BUCKET = "stark-media";
+
+  const SUPABASE_URL = String(RAW_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const ANON_KEY = String(SUPABASE_ANON_KEY || "").trim();
+
+  const LOCAL_KEYS = {
+    products: "stark_products_v1",
+    orders: "stark_orders_v1",
+    users: "stark_users_v1",
+    settings: "stark_settings_v1"
+  };
+
+  const DEFAULT_SETTINGS = {
+    heroImage: "",
+    payments: [
+      { id: "cod", label: "Cash on Delivery (COD)", enabled: true },
+      { id: "card", label: "Credit / Debit Card", enabled: false },
+      { id: "wallet", label: "Mobile Wallet", enabled: false }
+    ],
+    shipping: {
+      defaultFee: 60,
+      freeFrom: 2000,
+      areas: {
+        Cairo: 60,
+        Giza: 70,
+        Alexandria: 90,
+        Other: 100
+      }
+    },
+    discounts: [
+      { code: "STARK10", type: "percent", value: 10, minSubtotal: 1000, active: true }
+    ]
+  };
+
+  let state = {
+    products: [],
+    orders: [],
+    users: [],
+    settings: clone(DEFAULT_SETTINGS),
+    lastError: ""
+  };
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function isConfigured() {
+    return (
+      SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_URL.includes("YOUR_PROJECT_ID") &&
+      ANON_KEY.length > 20 &&
+      !ANON_KEY.includes("YOUR_SUPABASE_ANON_KEY")
+    );
+  }
+
+  function readLocal(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : clone(fallback);
+    } catch {
+      return clone(fallback);
+    }
+  }
+
+  function writeLocal(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {}
+  }
+
+  function uid(prefix = "id") {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function getLastError() {
+    return state.lastError;
+  }
+
+  async function restRequest(endpoint, options = {}) {
+    if (!isConfigured()) {
+      throw new Error("Supabase credentials are not set in store.js yet.");
+    }
+    const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+    const url = `${SUPABASE_URL}/rest/v1${cleanEndpoint}`;
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${ANON_KEY}`,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+    if (!res.ok) {
+      const bodyText = await res.text().catch(() => "");
+      throw new Error(`Supabase (${res.status}): ${bodyText || res.statusText}`);
+    }
+
+    if (res.status === 204) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  function fromDbProduct(row) {
+    return {
+      id: String(row.id),
+      title: String(row.title || ""),
+      category: String(row.category || ""),
+      tag: String(row.tag || row.category || ""),
+      price: Number(row.price || 0),
+      oldPrice: row.old_price !== null && row.old_price !== undefined ? Number(row.old_price) : undefined,
+      description: String(row.description || ""),
+      sizes: Array.isArray(row.sizes) ? row.sizes : ["S", "M", "L", "XL"],
+      colors: Array.isArray(row.colors) ? row.colors : [],
+      images: Array.isArray(row.images) ? row.images : [],
+      image: String(row.image || ""),
+      inventory: row.inventory && typeof row.inventory === "object" && !Array.isArray(row.inventory) ? row.inventory : {}
+    };
+  }
+
+  function toDbProduct(p) {
+    const cleanColors = Array.isArray(p.colors) ? p.colors : [];
+    const cleanImages = Array.isArray(p.images) && p.images.length
+      ? p.images
+      : [...new Set(cleanColors.map((c) => c && c.img).filter(Boolean))];
+    const mainImg = String(p.image || cleanImages[0] || "");
+
+    return {
+      id: String(p.id || uid("p")),
+      title: String(p.title || "").trim(),
+      category: String(p.category || "").trim().toUpperCase(),
+      tag: String(p.tag || p.category || "").trim().toUpperCase(),
+      price: Number(p.price || 0),
+      old_price: p.oldPrice !== undefined && p.oldPrice !== null && p.oldPrice !== "" ? Number(p.oldPrice) : null,
+      description: String(p.description || "").trim(),
+      sizes: Array.isArray(p.sizes) && p.sizes.length ? p.sizes : ["S", "M", "L", "XL"],
+      colors: cleanColors,
+      images: cleanImages,
+      image: mainImg,
+      inventory: p.inventory && typeof p.inventory === "object" && !Array.isArray(p.inventory) ? p.inventory : {}
+    };
+  }
+
+  function fromDbOrder(row) {
+    return {
+      id: String(row.id),
+      code: String(row.code),
+      at: row.created_at || new Date().toISOString(),
+      status: String(row.status || "new"),
+      name: String(row.name || ""),
+      phone: String(row.phone || ""),
+      email: String(row.email || ""),
+      address: String(row.address || ""),
+      payment: String(row.payment || "Cash on Delivery (COD)"),
+      total: Number(row.total || 0),
+      items: Array.isArray(row.items) ? row.items : []
+    };
+  }
+
+  function normalizeSettings(raw) {
+    const s = raw || {};
+    return {
+      heroImage: String(s.hero_image ?? s.heroImage ?? ""),
+      payments: Array.isArray(s.payments) && s.payments.length ? s.payments : clone(DEFAULT_SETTINGS.payments),
+      shipping: {
+        defaultFee: Number(s.shipping?.defaultFee ?? DEFAULT_SETTINGS.shipping.defaultFee),
+        freeFrom: Number(s.shipping?.freeFrom ?? DEFAULT_SETTINGS.shipping.freeFrom),
+        areas: {
+          Cairo: Number(s.shipping?.areas?.Cairo ?? DEFAULT_SETTINGS.shipping.areas.Cairo),
+          Giza: Number(s.shipping?.areas?.Giza ?? DEFAULT_SETTINGS.shipping.areas.Giza),
+          Alexandria: Number(s.shipping?.areas?.Alexandria ?? DEFAULT_SETTINGS.shipping.areas.Alexandria),
+          Other: Number(s.shipping?.areas?.Other ?? DEFAULT_SETTINGS.shipping.areas.Other)
+        }
+      },
+      discounts: Array.isArray(s.discounts) ? s.discounts : clone(DEFAULT_SETTINGS.discounts)
+    };
+  }
+
+  async function init(seedProducts = []) {
+    state.lastError = "";
+    state.products = readLocal(LOCAL_KEYS.products, seedProducts || []);
+    state.orders = readLocal(LOCAL_KEYS.orders, []);
+    state.users = readLocal(LOCAL_KEYS.users, []);
+    state.settings = normalizeSettings(readLocal(LOCAL_KEYS.settings, DEFAULT_SETTINGS));
+
+    if (!isConfigured()) return true;
+
+    try {
+      const [dbProds, dbOrders, dbSettings] = await Promise.all([
+        restRequest("/products?select=*&order=created_at.asc"),
+        restRequest("/orders?select=*&order=created_at.desc"),
+        restRequest("/settings?id=eq.main&select=*")
+      ]);
+
+      state.products = Array.isArray(dbProds) ? dbProds.map(fromDbProduct) : [];
+      writeLocal(LOCAL_KEYS.products, state.products);
+
+      state.orders = Array.isArray(dbOrders) ? dbOrders.map(fromDbOrder) : [];
+      writeLocal(LOCAL_KEYS.orders, state.orders);
+
+      if (Array.isArray(dbSettings) && dbSettings[0]) {
+        state.settings = normalizeSettings(dbSettings[0]);
+        writeLocal(LOCAL_KEYS.settings, state.settings);
+      }
+    } catch (err) {
+      state.lastError = err && err.message ? err.message : "Failed to sync with Supabase.";
+    }
+    return true;
+  }
+
+  function getProducts() {
+    return state.products;
+  }
+
+  async function saveProducts(list) {
+    state.lastError = "";
+    const cleanList = Array.isArray(list) ? list : [];
+    state.products = cleanList;
+    writeLocal(LOCAL_KEYS.products, cleanList);
+
+    if (!isConfigured()) return true;
+
+    const remoteRows = await restRequest("/products?select=id");
+    const remoteIds = new Set((remoteRows || []).map((r) => String(r.id)));
+    const localIds = new Set(cleanList.map((p) => String(p.id)));
+
+    for (const id of remoteIds) {
+      if (!localIds.has(id)) {
+        await restRequest(`/products?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+      }
+    }
+
+    if (cleanList.length) {
+      await restRequest("/products?on_conflict=id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify(cleanList.map(toDbProduct))
+      });
+    }
+    return true;
+  }
+
+  function getSettings() {
+    return state.settings;
+  }
+
+  async function saveSettings(nextSettings) {
+    state.lastError = "";
+    const merged = normalizeSettings({
+      ...state.settings,
+      ...(nextSettings || {})
+    });
+    state.settings = merged;
+    writeLocal(LOCAL_KEYS.settings, merged);
+
+    if (!isConfigured()) return true;
+
+    await restRequest("/settings?on_conflict=id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify([
+        {
+          id: "main",
+          hero_image: merged.heroImage || "",
+          payments: merged.payments,
+          shipping: merged.shipping,
+          discounts: merged.discounts,
+          updated_at: new Date().toISOString()
+        }
+      ])
+    });
+    return true;
+  }
+
+  async function uploadImage(input, folder = "products") {
+    if (!input) return "";
+    if (!isConfigured()) return typeof input === "string" ? input : "";
+
+    let blob;
+    let ext = "jpg";
+
+    if (typeof input === "string" && input.startsWith("data:")) {
+      const commaIdx = input.indexOf(",");
+      const meta = input.slice(0, commaIdx);
+      const b64 = input.slice(commaIdx + 1);
+      const mimeMatch = /data:(.*?);/.exec(meta);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      ext = (mime.split("/")[1] || "jpg").replace("jpeg", "jpg");
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      blob = new Blob([bytes], { type: mime });
+    } else if (input instanceof File || input instanceof Blob) {
+      blob = input;
+      if (input.name && input.name.includes(".")) {
+        ext = input.name.split(".").pop().toLowerCase();
+      } else if (input.type && input.type.includes("/")) {
+        ext = input.type.split("/")[1].replace("jpeg", "jpg");
+      }
+    } else {
+      return String(input);
+    }
+
+    const safeFolder = String(folder || "uploads").replace(/[^a-zA-Z0-9_-]/g, "");
+    const objectPath = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const uploadUrl = `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}`;
+
+    const res = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${ANON_KEY}`,
+        "Content-Type": blob.type || "image/jpeg",
+        "x-upsert": "true"
+      },
+      body: blob
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      throw new Error(`Storage upload (${res.status}): ${errBody || res.statusText}`);
+    }
+
+    return `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${objectPath}`;
+  }
+
+  async function getAdminData() {
+    if (isConfigured()) await init(state.products);
+    return {
+      products: state.products,
+      orders: state.orders,
+      users: state.users,
+      settings: state.settings,
+      lastError: state.lastError
+    };
+  }
+
+  async function createDemoOrder(item) {
+    const qty = Math.max(1, Number(item.qty || 1));
+    const price = Number(item.price || 0);
+    const order = {
+      id: uid("ord"),
+      code: "STK-" + Math.floor(100000 + Math.random() * 900000),
+      at: new Date().toISOString(),
+      status: "new",
+      name: "Demo Customer",
+      phone: "01000000000",
+      email: "demo@stark.eg",
+      address: "Maadi, Cairo",
+      payment: "Cash on Delivery (COD)",
+      total: price * qty,
+      items: [
+        {
+          title: item.title || "Product",
+          colorName: item.colorName || "Default",
+          size: item.size || "ONE SIZE",
+          qty,
+          price,
+          img: item.img || ""
+        }
+      ]
+    };
+
+    state.orders = [order, ...state.orders];
+    writeLocal(LOCAL_KEYS.orders, state.orders);
+
+    if (isConfigured()) {
+      await restRequest("/orders", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify([
+          {
+            id: order.id,
+            code: order.code,
+            status: order.status,
+            name: order.name,
+            phone: order.phone,
+            email: order.email,
+            address: order.address,
+            payment: order.payment,
+            total: order.total,
+            items: order.items,
+            created_at: order.at
+          }
+        ])
+      });
+    }
+    return order;
+  }
+
+  async function updateOrder(code, patch) {
+    state.orders = state.orders.map((o) => (o.code === code ? { ...o, ...(patch || {}) } : o));
+    writeLocal(LOCAL_KEYS.orders, state.orders);
+
+    if (isConfigured() && patch && patch.status) {
+      await restRequest(`/orders?code=eq.${encodeURIComponent(code)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: patch.status })
+      });
+    }
+    return true;
+  }
+
+  async function deleteOrder(code) {
+    state.orders = state.orders.filter((o) => o.code !== code);
+    writeLocal(LOCAL_KEYS.orders, state.orders);
+
+    if (isConfigured()) {
+      await restRequest(`/orders?code=eq.${encodeURIComponent(code)}`, { method: "DELETE" });
+    }
+    return true;
+  }
+
+  async function exportAll() {
+    return JSON.stringify(
+      {
+        products: state.products,
+        orders: state.orders,
+        settings: state.settings,
+        exportedAt: new Date().toISOString()
+      },
+      null,
+      2
+    );
+  }
+
+  return {
+    init,
+    uid,
+    getLastError,
+    uploadImage,
+    getProducts,
+    saveProducts,
+    getSettings,
+    saveSettings,
+    getAdminData,
+    createDemoOrder,
+    updateOrder,
+    deleteOrder,
+    exportAll
+  };
+})();

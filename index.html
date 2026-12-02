@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>STARK — More than clothes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="site-intro" id="siteIntro" aria-label="Intro video">
+    <video id="introVideo" src="videos/intro.mp4" autoplay muted playsinline webkit-playsinline preload="auto"></video>
+    <canvas id="introCanvas" aria-hidden="true"></canvas>
+    <button type="button" class="intro-skip" id="skipIntroBtn">Skip Intro →</button>
+  </div>
+
+  <div class="topbar">
+    <span>Free Shipping Over 2000 EGP</span>
+    <span class="topbar-links">
+      <a href="#trending">Shop</a>
+      <i></i>
+      <a href="#collection">Collection</a>
+      <i></i>
+      <a href="admin.html" class="admin-gate">Admin</a>
+    </span>
+  </div>
+
+  <header class="header">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Menu">
+      <svg viewBox="0 0 24 24"><path d="M3 7h18M3 12h12M3 17h18"/></svg>
+    </button>
+
+    <nav class="nav nav-left" aria-label="Primary navigation">
+      <a href="#hero" class="active">Home</a>
+      <a href="#trending">Shop</a>
+      <a href="#collection">Collections</a>
+    </nav>
+
+    <a href="#hero" class="logo">STARK</a>
+
+    <nav class="nav nav-right" aria-label="Secondary navigation">
+      <a href="#collection">About</a>
+      <a href="admin.html" class="admin-gate">Admin</a>
+    </nav>
+
+    <div class="header-icons">
+      <button class="icon-btn" id="searchToggleBtn" type="button" aria-label="Search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </button>
+      <a class="icon-btn admin-gate" href="admin.html" aria-label="Admin Dashboard">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      </a>
+      <button class="icon-btn cart" id="cartBtn" type="button" aria-label="Bag">
+        <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>
+        <b id="cartCount">0</b>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-bar" id="searchBar">
+    <input type="search" id="searchInput" placeholder="Search products (STARK, Hublot, Hoodie)..." aria-label="Search products">
+    <button type="button" id="clearSearchBtn" class="btn btn-dark small">Clear</button>
+  </div>
+
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <span class="logo drawer-logo">STARK</span>
+        <button type="button" id="closeDrawer" aria-label="Close menu">×</button>
+      </div>
+      <a href="#hero" class="drawer-link">Home</a>
+      <a href="#trending" class="drawer-link">Trending Now</a>
+      <a href="#collection" class="drawer-link">Fall / Winter Collection</a>
+      <a href="#newsletter" class="drawer-link">Newsletter</a>
+      <a href="admin.html" class="drawer-link admin-gate">Admin Dashboard</a>
+    </div>
+  </aside>
+
+  <section class="hero" id="hero">
+    <div class="hero-bg" id="heroBg"></div>
+    <div class="hero-content">
+      <p class="eyebrow" id="heroEyebrow"></p>
+      <h1 id="heroTitle"></h1>
+      <p class="hero-sub" id="heroSub"></p>
+      <a href="#trending" class="btn btn-light">
+        SHOP NOW
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+    <a href="#trending" class="scroll-down">
+      <span>Scroll Down ↓</span>
+    </a>
+    <div class="hero-controls">
+      <button id="prev" type="button" aria-label="Previous slide">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <span class="counter"><b id="cur">01</b> / <span id="tot">03</span></span>
+      <button id="next" type="button" aria-label="Next slide">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <section class="trending" id="trending">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow dark">BEST SELLERS</p>
+        <h2>TRENDING NOW</h2>
+      </div>
+      <button type="button" class="view-all" id="viewAllBtn">View All →</button>
+    </div>
+    <div class="grid" id="productGrid"></div>
+  </section>
+
+  <section class="banner" id="collection">
+    <div class="banner-bg" id="bannerBg"></div>
+    <div class="banner-content">
+      <p class="eyebrow">NEW COLLECTION</p>
+      <h2>FALL / WINTER<br>COLLECTION</h2>
+      <p>Upgrade your wardrobe with STARK.</p>
+      <a href="#trending" class="btn btn-light small">EXPLORE COLLECTION →</a>
+    </div>
+  </section>
+
+  <section class="features">
+    <div>
+      <svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 9h4l3 3v4h-7z"/><circle cx="6" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>
+      <p><b>Free Shipping</b><span>Over 2000 EGP</span></p>
+    </div>
+    <div>
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+      <p><b>Secure Payment</b><span>100% Secure</span></p>
+    </div>
+    <div>
+      <svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></svg>
+      <p><b>24/7 Support</b><span>Always Here</span></p>
+    </div>
+    <div>
+      <svg viewBox="0 0 24 24"><path d="M20 8a8 8 0 00-14-2M4 4v4h4M4 16a8 8 0 0014 2M20 20v-4h-4"/></svg>
+      <p><b>Easy Returns</b><span>Within 7 Days</span></p>
+    </div>
+  </section>
+
+  <section class="newsletter" id="newsletter">
+    <p class="eyebrow">JOIN OUR NEWSLETTER</p>
+    <h2>STAY IN THE LOOP</h2>
+    <p class="nl-sub">Get exclusive offers and the latest drops.</p>
+    <form id="nlForm">
+      <input type="email" id="nlEmail" placeholder="Your Email Address" required>
+      <button class="btn btn-light" type="submit">SUBSCRIBE</button>
+    </form>
+    <p class="nl-msg" id="nlMsg"></p>
+  </section>
+
+  <footer class="footer">
+    <div class="footer-top">
+      <div class="f-brand">
+        <a href="#hero" class="logo big">STARK</a>
+        <p>More than clothes.</p>
+        <div class="socials">
+          <a href="#newsletter" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></svg></a>
+          <a href="#newsletter" aria-label="TikTok"><svg viewBox="0 0 24 24"><path d="M14 3v11a4 4 0 11-4-4M14 3c0 3 2 5 5 5"/></svg></a>
+          <a href="#newsletter" aria-label="Facebook"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a>
+          <a href="#newsletter" aria-label="YouTube"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4-2.5z"/></svg></a>
+        </div>
+      </div>
+      <div class="f-col">
+        <h4>Shop</h4>
+        <a href="#trending">All Products</a>
+        <a href="#trending">Hoodies</a>
+        <a href="#trending">Perfumes</a>
+        <a href="#collection">Collections</a>
+      </div>
+      <div class="f-col">
+        <h4>Support</h4>
+        <a href="#collection">FAQs</a>
+        <a href="#trending">Shipping</a>
+        <a href="#trending">Returns</a>
+        <a href="#newsletter">Contact Us</a>
+      </div>
+      <div class="f-col">
+        <h4>About</h4>
+        <a href="#collection">Our Story</a>
+        <a href="admin.html" class="admin-gate">Admin Demo</a>
+        <a href="#newsletter">Careers</a>
+        <a href="#collection">Terms &amp; Conditions</a>
+      </div>
+      <div class="pay">
+        <span class="visa">VISA</span>
+        <span class="mc"><i></i><i></i></span>
+        <span>Pay</span>
+        <span>G Pay</span>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 STARK. All rights reserved.</span>
+      <span>Built with <em>♥</em> for the culture.</span>
+    </div>
+  </footer>
+
+  <!-- Right Slide-Over Bag Drawer -->
+  <aside class="bag-drawer" id="cartModal" aria-hidden="true">
+    <div class="bag-panel" id="cartBox" role="dialog" aria-modal="true" aria-label="Your Bag"></div>
+  </aside>
+
+  <!-- Checkout Form Modal -->
+  <div class="modal" id="checkoutModal" aria-hidden="true">
+    <div class="cart-box checkout-box" id="checkoutBox" role="dialog" aria-modal="true" aria-label="Order Checkout"></div>
+  </div>
+
+  <!-- Admin Password Gate Modal -->
+  <div class="modal" id="adminAuthModal" aria-hidden="true">
+    <div class="cart-box" id="adminAuthBox" role="dialog" aria-modal="true" aria-label="Admin Password">
+      <button class="x" type="button" id="closeAdminAuth" aria-label="Close">×</button>
+      <h3 style="margin-bottom:8px;">Admin Access</h3>
+      <p class="muted" style="margin-bottom:14px;">Enter the admin password to continue.</p>
+      <form id="adminAuthForm" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="password" id="adminPassInput" placeholder="Admin password" autocomplete="current-password" required style="height:44px;padding:0 12px;border:1px solid #cccccc;border-radius:8px;font-size:16px;">
+        <p id="adminAuthErr" style="color:#b91c1c;font-size:14px;font-weight:700;min-height:18px;"></p>
+        <button type="submit" class="btn btn-dark" style="width:100%;">UNLOCK ADMIN</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="store.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

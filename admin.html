@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — STARK</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.45 system-ui, Arial, sans-serif; background: #ffffff; color: #111111; }
+    header { background: #111111; color: #ffffff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    header b { font-size: 16px; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+    nav button { background: #262626; color: #e5e5e5; border: 0; padding: 8px 13px; border-radius: 8px; cursor: pointer; font: inherit; }
+    nav button.on { background: #ffffff; color: #111111; font-weight: 600; }
+    main { max-width: 1150px; margin: 0 auto; padding: 16px; }
+    .card { background: #ffffff; border: 1px solid #e2e2de; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .stat b { display: block; font-size: 24px; }
+    .stat span { color: #666666; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eeeeee; vertical-align: middle; font-size: 13px; }
+    th { font-size: 11px; text-transform: uppercase; color: #666666; }
+    input, select, textarea { padding: 8px 10px; border: 1px solid #cccccc; border-radius: 8px; font: inherit; background: #ffffff; color: #111111; max-width: 100%; }
+    textarea { width: 100%; }
+    button.b { background: #111111; color: #ffffff; border: 0; padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 600; }
+    button.b.alt { background: #ffffff; color: #111111; border: 1px solid #bbbbbb; }
+    button.b.red { background: #b91c1c; color: #ffffff; }
+    button.b.grn { background: #15803d; color: #ffffff; }
+    button.b.sm { padding: 6px 10px; font-size: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .grid label { display: block; font-size: 11px; color: #666666; text-transform: uppercase; margin-bottom: 3px; }
+    .grid input, .grid select { width: 100%; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #eeeeee; }
+    .s-new { background: #fef3c7; }
+    .s-confirmed { background: #dbeafe; }
+    .s-shipped { background: #e9d5ff; }
+    .s-delivered { background: #dcfce7; }
+    .s-cancelled { background: #fee2e2; }
+    .crow { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+    .crow img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #dddddd; background: #f4f4f2; }
+    .thumb { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; background: #f4f4f2; }
+    .hero-preview { width: 100%; max-width: 420px; height: 150px; object-fit: cover; border-radius: 8px; border: 1px solid #dddddd; background: #f4f4f2; display: block; margin-top: 8px; }
+    .stock-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 12px; }
+    .stock-input { width: 72px; text-align: center; padding: 6px 8px; }
+    .ord { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #ffffff; }
+    .ord-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .hide { display: none; }
+    .msg { color: #b91c1c; font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 10px; }
+    .ok { color: #15803d; font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 8px; }
+    .warn { background: #f0fdf4; border: 1px solid #86efac; padding: 10px; border-radius: 8px; font-size: 12px; color: #14532d; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b>STARK · Admin</b>
+    <nav id="nav">
+      <button data-t="products" class="on">Products</button>
+      <button data-t="orders">Orders</button>
+      <button data-t="dash">Overview</button>
+      <button data-t="customers">Customers</button>
+      <button data-t="settings">Settings</button>
+    </nav>
+    <a href="index.html" style="color: #dddddd; text-decoration: none;">View store</a>
+  </header>
+
+  <main>
+    <section id="t-dash" class="hide"></section>
+
+    <section id="t-orders" class="hide">
+      <div class="card">
+        <div class="crow">
+          <select id="oFilter">
+            <option value="all">All orders</option>
+            <option value="new">New</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="shipped">Shipped</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <input id="oSearch" placeholder="Search code, name, phone…" style="flex: 1" />
+        </div>
+      </div>
+      <div id="oList"></div>
+    </section>
+
+    <section id="t-products">
+      <div class="card">
+        <div class="crow">
+          <b>Products</b>
+          <button class="b" id="newProd" type="button">+ Add product</button>
+        </div>
+        <div class="ok" id="pOk"></div>
+        <div class="msg" id="pSyncErr"></div>
+        <div style="overflow: auto"><table id="pTable"></table></div>
+      </div>
+
+      <div id="pForm" class="card hide">
+        <h3 id="pFormTitle">Add product</h3>
+        <div class="grid">
+          <div><label>Name</label><input id="pTitle" /></div>
+          <div><label>Category</label><input id="pCat" list="cats" placeholder="HOODIES" /><datalist id="cats"></datalist></div>
+          <div><label>Price (EGP)</label><input id="pPrice" type="number" min="0" /></div>
+          <div><label>Sizes (comma separated)</label><input id="pSizes" placeholder="S, M, L, XL" /></div>
+        </div>
+        <label style="font-size: 11px; color: #666; text-transform: uppercase; display: block; margin-top: 10px;">Description</label>
+        <textarea id="pDesc" rows="3"></textarea>
+
+        <div style="margin-top: 10px;">
+          <b>Colors &amp; photos</b> <span style="color: #666; font-size: 12px;">(first color is the main photo — uploads to Supabase Storage)</span>
+          <div id="pColors"></div>
+          <button class="b alt sm" id="addColor" type="button">+ Add color</button>
+        </div>
+
+        <div class="stock-box">
+          <b>Stock by color &amp; size</b> <span style="color: #666; font-size: 12px;">(enter available pieces per size)</span>
+          <div class="crow">
+            <input type="number" id="bulkQty" min="0" value="10" style="width: 90px;" />
+            <button class="b alt sm" id="fillAllBtn" type="button">Fill all</button>
+            <button class="b alt sm" id="refreshMatrixBtn" type="button">Update stock grid</button>
+          </div>
+          <div style="overflow: auto;" id="stockMatrixWrap"></div>
+        </div>
+
+        <div class="msg" id="pErr"></div>
+        <div class="crow">
+          <button class="b grn" id="pSave" type="button">Save product</button>
+          <button class="b alt" id="pCancel" type="button">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="t-customers" class="hide">
+      <div class="card" style="overflow: auto"><table id="cTable"></table></div>
+    </section>
+
+    <section id="t-settings" class="hide">
+      <div class="card">
+        <h3>Hero Banner Image</h3>
+        <p style="color: #666; margin-top: 0;">Choose a path/URL or upload an image to Supabase Storage for the main hero banner.</p>
+        <div class="crow">
+          <input id="heroImgUrl" placeholder="e.g. images/hero.jpg or https://..." style="flex: 1; min-width: 220px;" />
+          <input id="heroImgFile" type="file" accept="image/*" />
+          <button class="b alt" id="heroImgClear" type="button">Use default gradient</button>
+        </div>
+        <div class="msg" id="heroErr"></div>
+        <img id="heroPreview" class="hero-preview" alt="Hero preview" onerror="this.style.display='none'" />
+      </div>
+
+      <div class="card">
+        <h3>Payment methods</h3>
+        <div id="payList"></div>
+        <div class="crow">
+          <input id="payNew" placeholder="New method name" />
+          <button class="b alt" id="payAdd" type="button">Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Shipping</h3>
+        <div class="grid">
+          <div><label>Default fee (EGP)</label><input id="shipDefault" type="number" min="0"></div>
+          <div><label>Free shipping from subtotal (EGP; 0 disables)</label><input id="shipFree" type="number" min="0"></div>
+          <div><label>Cairo fee</label><input id="shipCairo" type="number" min="0"></div>
+          <div><label>Giza fee</label><input id="shipGiza" type="number" min="0"></div>
+          <div><label>Alexandria fee</label><input id="shipAlex" type="number" min="0"></div>
+          <div><label>Other areas fee</label><input id="shipOther" type="number" min="0"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Discount codes</h3>
+        <p>One code per line: CODE,TYPE,VALUE,MIN_SUBTOTAL,ACTIVE. TYPE is percent or fixed; ACTIVE is true/false.</p>
+        <textarea id="discountsText" rows="5" placeholder="STARK10,percent,10,1000,true"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="crow"><button class="b grn" id="saveAllSettings" type="button">Save all settings</button></div>
+      </div>
+
+      <div class="card">
+        <h3>Backup</h3>
+        <p class="warn">Connected to Supabase database &amp; storage with local cache fallback.</p>
+        <div class="crow"><button class="b alt" id="exp" type="button">Export JSON</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="store.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const EGP = (n) => Number(n || 0).toLocaleString() + " EGP";
+
+let products = [], orders = [], users = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {};
+
+async function refresh() {
+  const d = await STARK_DB.getAdminData();
+  products = d.products || [];
+  orders = d.orders || [];
+  users = d.users || [];
+  $("pSyncErr").textContent = d.lastError ? ("Supabase notice: " + d.lastError) : "";
+  render();
+}
+
+function render() {
+  dash();
+  ordersView();
+  prodTable();
+  customers();
+  loadSettingsUI();
+}
+
+function dash() {
+  const live = orders.filter((x) => x.status !== "cancelled");
+  const count = (s) => orders.filter((x) => x.status === s).length;
+  $("t-dash").innerHTML = `
+    <div class="stats">
+      <div class="card stat"><b>${count("new")}</b><span>New orders to handle</span></div>
+      <div class="card stat"><b>${count("shipped")}</b><span>Shipped</span></div>
+      <div class="card stat"><b>${orders.length}</b><span>Total orders</span></div>
+      <div class="card stat"><b>${EGP(live.reduce((s, x) => s + Number(x.total || 0), 0))}</b><span>Revenue (excl. cancelled)</span></div>
+      <div class="card stat"><b>${users.length}</b><span>Customers</span></div>
+      <div class="card stat"><b>${products.length}</b><span>Products</span></div>
+    </div>
+    <div class="card"><b>Latest orders</b><table>${
+      orders.slice().reverse().slice(0, 5).map((x) =>
+        `<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${EGP(x.total)}</td><td><span class="pill s-${esc(x.status)}">${esc(x.status)}</span></td></tr>`
+      ).join("") || "<tr><td>No orders yet.</td></tr>"
+    }</table></div>`;
+}
+
+function ordersView() {
+  const f = $("oFilter").value;
+  const q = $("oSearch").value.trim().toLowerCase();
+  const list = orders.slice().reverse().filter((o) =>
+    (f === "all" || o.status === f) &&
+    (!q || [o.code, o.name, o.phone, o.email].join(" ").toLowerCase().includes(q))
+  );
+  $("oList").innerHTML = list.map((o) => `
+    <div class="ord">
+      <div class="ord-h"><div><b>${esc(o.code)}</b> · ${new Date(o.at).toLocaleString()}</div><span class="pill s-${esc(o.status)}">${esc(o.status)}</span></div>
+      <div style="margin:8px 0"><b>${esc(o.name)}</b> · ${esc(o.phone)}${o.email ? " · " + esc(o.email) : ""}<br>${esc(o.address)}</div>
+      <table>${(o.items || []).map((i) =>
+        `<tr><td style="width:54px"><img class="thumb" src="${esc(i.img)}" onerror="this.style.visibility='hidden'"></td><td>${esc(i.title)}<br><span style="color:#666">${esc(i.colorName)} · ${esc(i.size)}</span></td><td>x${i.qty}</td><td>${EGP(i.price * i.qty)}</td></tr>`
+      ).join("")}</table>
+      <div class="ord-h" style="margin-top:8px">
+        <div>Payment: <b>${esc(o.payment || "—")}</b> · Total: <b>${EGP(o.total)}</b></div>
+        <div class="crow">
+          ${o.status === "new" ? `<button class="b alt" data-st="confirmed" data-c="${esc(o.code)}">Confirm</button>` : ""}
+          ${["new", "confirmed"].includes(o.status) ? `<button class="b grn" data-st="shipped" data-c="${esc(o.code)}">Ship</button>` : ""}
+          ${o.status === "shipped" ? `<button class="b grn" data-st="delivered" data-c="${esc(o.code)}">Delivered</button>` : ""}
+          ${!["delivered", "cancelled"].includes(o.status) ? `<button class="b red" data-st="cancelled" data-c="${esc(o.code)}">Cancel</button>` : ""}
+          <button class="b alt" data-del="${esc(o.code)}">Delete</button>
+        </div>
+      </div>
+    </div>`).join("") || '<div class="card">No orders.</div>';
+}
+
+function prodTable() {
+  $("cats").innerHTML = [...new Set(products.map((p) => p.category))].map((c) => `<option value="${esc(c)}">`).join("");
+  $("pTable").innerHTML =
+    "<tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Sizes</th><th>Colors</th><th></th></tr>" +
+    products.map((p) =>
+      `<tr><td><img class="thumb" src="${esc(p.image)}" onerror="this.style.visibility='hidden'"></td><td>${esc(p.title)}</td><td>${esc(p.category)}</td><td>${EGP(p.price)}</td><td>${esc((p.sizes || []).join(", "))}</td><td>${(p.colors || []).length}</td><td class="crow"><button class="b alt" data-e="${esc(p.id)}">Edit</button><button class="b red" data-d="${esc(p.id)}">Delete</button></td></tr>`
+    ).join("");
+}
+
+function customers() {
+  $("cTable").innerHTML =
+    "<tr><th>Name</th><th>Email</th><th>Phone</th><th>Address</th><th>Orders</th><th>Joined</th></tr>" +
+    users.map((u) =>
+      `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.phone)}</td><td>${esc(u.address)}</td><td>${orders.filter((x) => x.userId === u.id).length}</td><td>${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td></tr>`
+    ).join("");
+}
+
+function getParsedSizes() {
+  return [...new Set($("pSizes").value.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean))];
+}
+
+function renderStockMatrix() {
+  const sizes = getParsedSizes();
+  const activeColors = colors.filter((c) => c.name && c.name.trim());
+  const wrap = $("stockMatrixWrap");
+  if (!wrap) return;
+
+  if (!sizes.length || !activeColors.length) {
+    wrap.innerHTML = `<p style="color:#666;font-size:12px;margin-top:8px;">Enter color names and sizes, then tap "Update stock grid" if needed.</p>`;
+    return;
+  }
+
+  const headCells = `<th>Color</th>` + sizes.map((s) => `<th>${esc(s)}</th>`).join("") + `<th>Row Fill</th>`;
+  const rows = activeColors.map((c, rIdx) => {
+    const cname = c.name.trim();
+    const cells = sizes.map((sz) => {
+      const k = `${cname}::${sz}`;
+      const val = Number(currentInv[k] ?? 0);
+      return `<td><input type="number" min="0" class="stock-input" data-k="${esc(k)}" value="${val}"></td>`;
+    }).join("");
+    return `<tr><td><b>${esc(cname)}</b></td>${cells}<td><button type="button" class="b alt sm fill-row-btn" data-row="${rIdx}">Fill row</button></td></tr>`;
+  }).join("");
+
+  wrap.innerHTML = `<table><thead><tr>${headCells}</tr></thead><tbody>${rows}</tbody></table>`;
+
+  wrap.querySelectorAll(".stock-input").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      currentInv[inp.dataset.k] = Math.max(0, Number(inp.value || 0));
+    });
+  });
+
+  wrap.querySelectorAll(".fill-row-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cname = activeColors[Number(btn.dataset.row)]?.name.trim();
+      const qty = Math.max(0, Number($("bulkQty").value || 0));
+      if (!cname) return;
+      sizes.forEach((sz) => {
+        currentInv[`${cname}::${sz}`] = qty;
+      });
+      renderStockMatrix();
+    });
+  });
+}
+
+function syncInventoryFromDOM() {
+  const wrap = $("stockMatrixWrap");
+  if (!wrap) return;
+  wrap.querySelectorAll(".stock-input").forEach((inp) => {
+    currentInv[inp.dataset.k] = Math.max(0, Number(inp.value || 0));
+  });
+}
+
+$("fillAllBtn").onclick = () => {
+  const qty = Math.max(0, Number($("bulkQty").value || 0));
+  const sizes = getParsedSizes();
+  const activeColors = colors.filter((c) => c.name && c.name.trim());
+  activeColors.forEach((c) => {
+    const cname = c.name.trim();
+    sizes.forEach((sz) => {
+      currentInv[`${cname}::${sz}`] = qty;
+    });
+  });
+  renderStockMatrix();
+};
+
+$("refreshMatrixBtn").onclick = () => {
+  syncInventoryFromDOM();
+  renderStockMatrix();
+};
+
+function updateHeroPreview() {
+  const prev = $("heroPreview");
+  if (!prev) return;
+  if (heroImage) {
+    prev.src = heroImage;
+    prev.style.display = "block";
+  } else {
+    prev.removeAttribute("src");
+    prev.style.display = "none";
+  }
+}
+
+function loadSettingsUI() {
+  const st = STARK_DB.getSettings();
+  heroImage = st.heroImage || "";
+  $("heroImgUrl").value = heroImage.startsWith("data:") ? "" : heroImage;
+  updateHeroPreview();
+
+  payments = (st.payments || []).map((p) => ({ ...p }));
+  drawPays();
+
+  const sh = st.shipping || {};
+  $("shipDefault").value = sh.defaultFee ?? 60;
+  $("shipFree").value = sh.freeFrom ?? 2000;
+  $("shipCairo").value = sh.areas?.Cairo ?? 60;
+  $("shipGiza").value = sh.areas?.Giza ?? 70;
+  $("shipAlex").value = sh.areas?.Alexandria ?? 90;
+  $("shipOther").value = sh.areas?.Other ?? 100;
+  $("discountsText").value = (st.discounts || []).map((d) => [d.code, d.type, d.value, d.minSubtotal || 0, !!d.active].join(",")).join("\n");
+}
+
+function drawPays() {
+  $("payList").innerHTML = payments.map((p, i) =>
+    `<div class="crow"><label><input type="checkbox" data-pi="${i}" ${p.enabled ? "checked" : ""}> ${esc(p.label)}</label></div>`
+  ).join("");
+}
+
+function compressImage(file, maxDim, quality, cb) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(im.width, im.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(im.width * scale));
+      cv.height = Math.max(1, Math.round(im.height * scale));
+      cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+      cb(cv.toDataURL("image/jpeg", quality));
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+
+function editP(id) {
+  editingId = id;
+  $("pOk").textContent = "";
+  const p = products.find((x) => x.id === id) || {
+    title: "",
+    category: "",
+    price: "",
+    description: "",
+    sizes: ["S", "M", "L", "XL"],
+    colors: [{ name: "", hex: "#111111", img: "" }],
+    inventory: {}
+  };
+  $("pFormTitle").textContent = id ? "Edit product" : "Add product";
+  $("pTitle").value = p.title || "";
+  $("pCat").value = p.category || "";
+  $("pPrice").value = p.price || "";
+  $("pDesc").value = p.description || "";
+  $("pSizes").value = (p.sizes || []).join(", ");
+  currentInv = { ...(p.inventory || {}) };
+  colors = (p.colors || []).map((c) => ({ ...c }));
+  drawColors();
+  renderStockMatrix();
+  $("pErr").textContent = "";
+  $("pForm").classList.remove("hide");
+  $("pForm").scrollIntoView({ behavior: "smooth" });
+}
+
+function drawColors() {
+  $("pColors").innerHTML = colors.map((c, i) => {
+    const isData = typeof c.img === "string" && c.img.startsWith("data:");
+    const urlVal = isData ? "" : (c.img || "");
+    const placeholderText = isData ? "Uploaded image saved" : "Image URL or path";
+    return `
+      <div class="crow" data-i="${i}">
+        <img src="${esc(c.img)}" onerror="this.style.visibility='hidden'">
+        <input data-f="name" value="${esc(c.name)}" placeholder="Color name">
+        <input data-f="hex" type="color" value="${esc(c.hex || "#111111")}">
+        <input data-f="img" value="${esc(urlVal)}" placeholder="${esc(placeholderText)}" style="flex:1;min-width:140px">
+        <input type="file" data-f="file" accept="image/*">
+        <button class="b red" data-rm="${i}" type="button">×</button>
+      </div>`;
+  }).join("");
+}
+
+$("nav").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  document.querySelectorAll("#nav button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main>section").forEach((s) => s.classList.toggle("hide", s.id !== "t-" + b.dataset.t));
+};
+
+$("oFilter").onchange = $("oSearch").oninput = ordersView;
+$("oList").onclick = async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  try {
+    if (b.dataset.st) await STARK_DB.updateOrder(b.dataset.c, { status: b.dataset.st });
+    else if (b.dataset.del && confirm("Delete this order permanently?")) await STARK_DB.deleteOrder(b.dataset.del);
+    await refresh();
+  } catch (x) {
+    alert(x.message);
+  }
+};
+
+$("newProd").onclick = () => editP(null);
+$("pTable").onclick = async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.e) editP(b.dataset.e);
+  if (b.dataset.d && confirm("Delete this product?")) {
+    try {
+      await STARK_DB.saveProducts(products.filter((p) => p.id !== b.dataset.d));
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+};
+
+$("addColor").onclick = () => {
+  colors.push({ name: "", hex: "#111111", img: "" });
+  drawColors();
+};
+
+$("pColors").addEventListener("input", (e) => {
+  const r = e.target.closest(".crow");
+  if (!r) return;
+  const idx = +r.dataset.i;
+  const c = colors[idx];
+  if (!c) return;
+  const f = e.target.dataset.f;
+  if (f === "name") {
+    c.name = e.target.value;
+  } else if (f === "hex") {
+    c.hex = e.target.value;
+  } else if (f === "img") {
+    const val = e.target.value.trim();
+    c.img = val;
+    const prev = r.querySelector("img");
+    if (prev) {
+      prev.src = val;
+      prev.style.visibility = val ? "visible" : "hidden";
+    }
+  }
+});
+
+$("pColors").addEventListener("change", (e) => {
+  if (e.target.dataset.f !== "file" || !e.target.files || !e.target.files[0]) return;
+  const i = +e.target.closest(".crow").dataset.i;
+  $("pErr").textContent = "Uploading image to Supabase Storage...";
+  compressImage(e.target.files[0], 900, 0.72, async (dataUrl) => {
+    try {
+      const publicUrl = await STARK_DB.uploadImage(dataUrl, "products");
+      colors[i].img = publicUrl;
+      $("pErr").textContent = "";
+      drawColors();
+    } catch (err) {
+      $("pErr").textContent = err && err.message ? err.message : "Image upload failed.";
+    }
+  });
+});
+
+$("pColors").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rm]");
+  if (b && colors.length > 1) {
+    colors.splice(+b.dataset.rm, 1);
+    drawColors();
+  }
+});
+
+$("pCancel").onclick = () => {
+  $("pErr").textContent = "";
+  $("pForm").classList.add("hide");
+};
+
+$("pSave").onclick = async () => {
+  const er = $("pErr");
+  const ok = $("pOk");
+  er.textContent = "";
+  ok.textContent = "";
+
+  try {
+    syncInventoryFromDOM();
+
+    const title = $("pTitle").value.trim();
+    const cat = $("pCat").value.trim().toUpperCase();
+    const price = Number($("pPrice").value);
+    const sizes = getParsedSizes();
+    const cs = colors.filter((c) => (c.name && c.name.trim()) || c.img);
+
+    if (!title || !cat) {
+      er.textContent = "Name and category are required.";
+      return;
+    }
+    if (!(price > 0)) {
+      er.textContent = "Enter a valid price greater than 0.";
+      return;
+    }
+    if (!sizes.length) {
+      er.textContent = "Add at least one size.";
+      return;
+    }
+    if (!cs.length || cs.some((c) => !c.name || !c.name.trim() || !c.img)) {
+      er.textContent = "Every color needs a name and a photo URL or uploaded file.";
+      return;
+    }
+
+    const uploadedColors = [];
+    for (const c of cs) {
+      let imgUrl = c.img;
+      if (typeof imgUrl === "string" && imgUrl.startsWith("data:")) {
+        imgUrl = await STARK_DB.uploadImage(imgUrl, "products");
+      }
+      uploadedColors.push({
+        name: c.name.trim(),
+        hex: c.hex || "#111111",
+        img: imgUrl
+      });
+    }
+
+    const p = {
+      id: editingId || STARK_DB.uid("p"),
+      title,
+      category: cat,
+      tag: cat,
+      price,
+      description: $("pDesc").value.trim(),
+      sizes,
+      image: uploadedColors[0].img,
+      images: [...new Set(uploadedColors.map((c) => c.img))],
+      colors: uploadedColors,
+      inventory: { ...currentInv }
+    };
+
+    const list = editingId ? products.map((x) => (x.id === editingId ? p : x)) : [...products, p];
+    await STARK_DB.saveProducts(list);
+    editingId = null;
+    $("pForm").classList.add("hide");
+    await refresh();
+    ok.textContent = "Product and stock saved to Supabase successfully.";
+  } catch (err) {
+    er.textContent = err && err.message ? err.message : "Failed to save product.";
+  }
+};
+
+$("heroImgUrl").oninput = () => {
+  heroImage = $("heroImgUrl").value.trim();
+  $("heroErr").textContent = "";
+  updateHeroPreview();
+};
+
+$("heroImgFile").onchange = (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  $("heroErr").textContent = "Uploading hero image to Supabase Storage...";
+  compressImage(file, 1400, 0.78, async (dataUrl) => {
+    try {
+      const publicUrl = await STARK_DB.uploadImage(dataUrl, "hero");
+      heroImage = publicUrl;
+      $("heroImgUrl").value = publicUrl;
+      $("heroErr").textContent = "";
+      updateHeroPreview();
+    } catch (err) {
+      $("heroErr").textContent = err && err.message ? err.message : "Hero upload failed.";
+    }
+  });
+};
+
+$("heroImgClear").onclick = () => {
+  heroImage = "";
+  $("heroImgUrl").value = "";
+  $("heroImgFile").value = "";
+  $("heroErr").textContent = "";
+  updateHeroPreview();
+};
+
+$("payList").onchange = (e) => {
+  if (e.target.dataset.pi !== undefined) payments[+e.target.dataset.pi].enabled = e.target.checked;
+};
+
+$("payAdd").onclick = () => {
+  const label = $("payNew").value.trim();
+  if (!label) return;
+  payments.push({ id: STARK_DB.uid("pm"), label, enabled: false });
+  $("payNew").value = "";
+  drawPays();
+};
+
+$("saveAllSettings").onclick = async () => {
+  try {
+    const discounts = $("discountsText").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map((line) => {
+      const [code, type, value, minSubtotal = 0, active = "true"] = line.split(",").map((x) => x.trim());
+      return { code, type, value: Number(value), minSubtotal: Number(minSubtotal), active: active.toLowerCase() === "true" };
+    });
+    const settings = {
+      heroImage,
+      payments,
+      shipping: {
+        defaultFee: Number($("shipDefault").value),
+        freeFrom: Number($("shipFree").value),
+        areas: {
+          Cairo: Number($("shipCairo").value),
+          Giza: Number($("shipGiza").value),
+          Alexandria: Number($("shipAlex").value),
+          Other: Number($("shipOther").value)
+        }
+      },
+      discounts
+    };
+    await STARK_DB.saveSettings(settings);
+    alert("Settings saved to Supabase.");
+  } catch (x) {
+    alert(x.message);
+  }
+};
+
+$("exp").onclick = async () => {
+  const data = await STARK_DB.exportAll();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+  a.download = "stark-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+(async () => {
+  await STARK_DB.init([]);
+  await refresh();
+})();
+</script>
+</body>
+</html>
