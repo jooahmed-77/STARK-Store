@@ -79,7 +79,7 @@
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
           </select>
-          <input id="oSearch" placeholder="Search code, name, phone…" style="flex: 1" />
+          <input id="oSearch" placeholder="Search code, name, phone, address…" style="flex: 1" />
         </div>
       </div>
       <div id="oList"></div>
@@ -226,7 +226,7 @@ function dash() {
       <div class="card stat"><b>${products.length}</b><span>Products</span></div>
     </div>
     <div class="card"><b>Latest orders</b><table>${
-      orders.slice().reverse().slice(0, 5).map((x) =>
+      orders.slice(0, 5).map((x) =>
         `<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${EGP(x.total)}</td><td><span class="pill s-${esc(x.status)}">${esc(x.status)}</span></td></tr>`
       ).join("") || "<tr><td>No orders yet.</td></tr>"
     }</table></div>`;
@@ -235,9 +235,9 @@ function dash() {
 function ordersView() {
   const f = $("oFilter").value;
   const q = $("oSearch").value.trim().toLowerCase();
-  const list = orders.slice().reverse().filter((o) =>
+  const list = orders.filter((o) =>
     (f === "all" || o.status === f) &&
-    (!q || [o.code, o.name, o.phone, o.email].join(" ").toLowerCase().includes(q))
+    (!q || [o.code, o.name, o.phone, o.email, o.address].join(" ").toLowerCase().includes(q))
   );
   $("oList").innerHTML = list.map((o) => `
     <div class="ord">
