@@ -10,99 +10,214 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="topbar">
+    <span>Free Shipping Over 2000 EGP</span>
+    <span class="topbar-links">
+      <a href="index.html#trending">Shop</a>
+      <i></i>
+      <a href="index.html#collection">Collection</a>
+      <i></i>
+      <a href="admin.html" class="admin-gate">Admin</a>
+    </span>
+  </div>
 
-  <header class="header">
-    <a href="index.html" class="logo">
-      <img src="logo.png" alt="STARK" class="brand-logo-img" onload="this.nextElementSibling.style.display='none'" onerror="this.style.display='none'">
-      <span class="brand-logo-text">STARK</span>
+  <header class="header pdp-header">
+    <a href="index.html#trending" class="icon-btn" aria-label="Back to store">
+      <svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
     </a>
+
+    <a href="index.html" class="logo brand-hero-word">STARK</a>
+
     <div class="header-icons">
-      <a class="icon-btn" href="admin.html" aria-label="Admin Dashboard">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-      </a>
-      <button class="icon-btn cart" id="bagOpenBtn" type="button" aria-label="Bag">
+      <button class="icon-btn cart" id="cartBtn" type="button" aria-label="Bag">
         <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>
-        <b id="bagCount">0</b>
+        <b id="cartCount">0</b>
       </button>
     </div>
   </header>
 
   <main class="pdp-wrap">
-    <a href="index.html#trending" class="pdp-back">← Back to Store</a>
-    <div id="pdpContent"></div>
-
-    <section class="related-sec">
-      <h2>You May Also Like</h2>
+    <a href="index.html#trending" class="pdp-back">← Back to products</a>
+    <div id="pdpContainer"></div>
+    <section class="related-sec" id="relatedSection" style="display:none;">
+      <h2>More From STARK</h2>
       <div class="grid" id="relatedGrid"></div>
     </section>
   </main>
 
-  <!-- Right Slide-Over Bag Drawer -->
-  <aside class="bag-drawer" id="bagModal" aria-hidden="true">
-    <div class="bag-panel" id="bagBox" role="dialog" aria-modal="true" aria-label="Your Bag"></div>
+  <aside class="bag-drawer" id="cartModal" aria-hidden="true">
+    <div class="bag-panel" id="cartBox" role="dialog" aria-modal="true" aria-label="Your Bag"></div>
   </aside>
 
-  <!-- Checkout Form Modal -->
   <div class="modal" id="checkoutModal" aria-hidden="true">
     <div class="cart-box checkout-box" id="checkoutBox" role="dialog" aria-modal="true" aria-label="Order Checkout"></div>
   </div>
 
+  <div class="modal" id="adminAuthModal" aria-hidden="true">
+    <div class="cart-box" id="adminAuthBox" role="dialog" aria-modal="true" aria-label="Admin Password">
+      <button class="x" type="button" id="closeAdminAuth" aria-label="Close">×</button>
+      <h3 style="margin-bottom:8px;">Admin Access</h3>
+      <p class="muted" style="margin-bottom:14px;">Enter the admin password to continue.</p>
+      <form id="adminAuthForm" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="password" id="adminPassInput" placeholder="Admin password" autocomplete="current-password" required style="height:44px;padding:0 12px;border:1px solid #cccccc;border-radius:8px;font-size:16px;">
+        <p id="adminAuthErr" style="color:#b91c1c;font-size:14px;font-weight:700;min-height:18px;"></p>
+        <button type="submit" class="btn btn-dark" style="width:100%;">UNLOCK ADMIN</button>
+      </form>
+    </div>
+  </div>
+
   <script src="store.js"></script>
   <script>
-    const BAG_KEY = "stark_bag_v1";
+    const CART_KEY = "stark_bag_v1";
     const ORDERS_FALLBACK_KEY = "stark_orders_v1";
+    const ADMIN_PASS = "Joo74123admin";
     const EGYPT_GOVERNORATES = [
-      "Cairo", "Giza", "Alexandria", "Qalyubia", "Dakahlia", "Sharqia",
-      "Gharbia", "Monufia", "Kafr El Sheikh", "Beheira", "Damietta",
-      "Port Said", "Ismailia", "Suez", "Red Sea", "Fayoum", "Beni Suef",
-      "Minya", "Assiut", "Sohag", "Qena", "Luxor", "Aswan", "New Valley",
-      "Matruh", "North Sinai", "South Sinai"
+      "Cairo", "Giza", "Alexandria", "Qalyubia", "Dakahlia", "Sharqia", "Gharbia",
+      "Monufia", "Kafr El Sheikh", "Beheira", "Damietta", "Port Said", "Ismailia",
+      "Suez", "Red Sea", "Fayoum", "Beni Suef", "Minya", "Assiut", "Sohag", "Qena",
+      "Luxor", "Aswan", "New Valley", "Matruh", "North Sinai", "South Sinai"
     ];
 
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
     const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
-    function getOfferDiscountPct(p) {
-      const price = Number(p?.price || 0);
-      const oldPrice = Number(p?.oldPrice || 0);
+
+    function getVolumeEntry(product, sizeOrVol) {
+      const map = product?.volumePricing || {};
+      const target = String(sizeOrVol || "").trim().toUpperCase();
+      if (!target) return null;
+      for (const [k, v] of Object.entries(map)) {
+        if (String(k).trim().toUpperCase() === target) {
+          const price = typeof v === "object" ? Number(v.price || 0) : Number(v || 0);
+          const oldPrice = typeof v === "object" ? Number(v.oldPrice || 0) : 0;
+          if (price > 0) return { price, oldPrice };
+        }
+      }
+      return null;
+    }
+
+    function getEffectivePricing(product, sizeOrVol = "") {
+      const vol = getVolumeEntry(product, sizeOrVol);
+      if (vol) {
+        return {
+          price: vol.price,
+          oldPrice: vol.oldPrice > vol.price ? vol.oldPrice : 0
+        };
+      }
+      const volList = Object.values(product?.volumePricing || {})
+        .map((v) => (typeof v === "object" ? Number(v.price || 0) : Number(v || 0)))
+        .filter((n) => n > 0);
+      const price = Number(product?.price || 0) || (volList.length ? Math.min(...volList) : 0);
+      const oldPrice = Number(product?.oldPrice || 0);
+      return {
+        price,
+        oldPrice: oldPrice > price ? oldPrice : 0
+      };
+    }
+
+    function getOfferPct(product, sizeOrVol = "") {
+      const { price, oldPrice } = getEffectivePricing(product, sizeOrVol);
       if (!price || !oldPrice || oldPrice <= price) return 0;
       return Math.round(((oldPrice - price) / oldPrice) * 100);
     }
-    const priceHTML = (p) => {
-      if (!p.price) return `<span class="soon">Price coming soon</span>`;
-      const pct = getOfferDiscountPct(p);
-      return `${fmt(p.price)}${p.oldPrice && Number(p.oldPrice) > Number(p.price) ? ` <s>${fmt(p.oldPrice)}</s>` : ""}${pct > 0 ? ` <span class="offer-tag">OFFER -${pct}%</span>` : ""}`;
-    };
+
+    function formatPriceHTML(product, sizeOrVol = "") {
+      const { price, oldPrice } = getEffectivePricing(product, sizeOrVol);
+      if (!price) return `<span class="soon">Price coming soon</span>`;
+      const pct = getOfferPct(product, sizeOrVol);
+      return `${fmt(price)}${oldPrice > price ? ` <s>${fmt(oldPrice)}</s>` : ""}${pct > 0 ? ` <span class="offer-tag">OFFER -${pct}%</span>` : ""}`;
+    }
+
+    function anyOverlayOpen() {
+      return Boolean(
+        $("#cartModal")?.classList.contains("open") ||
+        $("#checkoutModal")?.classList.contains("open") ||
+        $("#adminAuthModal")?.classList.contains("open")
+      );
+    }
+
+    function syncBodyLock() {
+      document.body.classList.toggle("lock", anyOverlayOpen());
+    }
 
     function readBag() {
       try {
-        return JSON.parse(localStorage.getItem(BAG_KEY) || "[]");
+        return JSON.parse(localStorage.getItem(CART_KEY) || "[]");
       } catch {
         return [];
       }
     }
+
     function writeBag(items) {
-      localStorage.setItem(BAG_KEY, JSON.stringify(items));
+      localStorage.setItem(CART_KEY, JSON.stringify(items));
     }
-    function updateBagBadge() {
-      const el = document.getElementById("bagCount");
-      if (el) {
-        el.textContent = readBag().reduce((s, i) => s + Number(i.qty || 1), 0);
+
+    function updateCartBadge() {
+      const items = readBag();
+      const totalQty = items.reduce((sum, item) => sum + Number(item.qty || 1), 0);
+      const badge = $("#cartCount");
+      if (badge) badge.textContent = totalQty;
+    }
+
+    const adminAuthModal = $("#adminAuthModal");
+    const adminAuthForm = $("#adminAuthForm");
+    const adminPassInput = $("#adminPassInput");
+    const adminAuthErr = $("#adminAuthErr");
+    let pendingAdminHref = "admin.html";
+
+    function openAdminAuth(href) {
+      pendingAdminHref = href || "admin.html";
+      if (!adminAuthModal) {
+        window.location.href = pendingAdminHref;
+        return;
       }
+      if (adminAuthErr) adminAuthErr.textContent = "";
+      if (adminPassInput) adminPassInput.value = "";
+      adminAuthModal.classList.add("open");
+      adminAuthModal.setAttribute("aria-hidden", "false");
+      syncBodyLock();
+      setTimeout(() => adminPassInput?.focus(), 60);
     }
 
-    const bagModal = document.getElementById("bagModal");
-    const bagBox = document.getElementById("bagBox");
-    const checkoutModal = document.getElementById("checkoutModal");
-    const checkoutBox = document.getElementById("checkoutBox");
-
-    function syncLock() {
-      const hasOpen = bagModal?.classList.contains("open") || checkoutModal?.classList.contains("open");
-      document.body.classList.toggle("lock", Boolean(hasOpen));
+    function closeAdminAuth() {
+      if (!adminAuthModal) return;
+      adminAuthModal.classList.remove("open");
+      adminAuthModal.setAttribute("aria-hidden", "true");
+      syncBodyLock();
     }
+
+    $$(".admin-gate").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        openAdminAuth(el.getAttribute("href") || "admin.html");
+      });
+    });
+
+    $("#closeAdminAuth")?.addEventListener("click", closeAdminAuth);
+    adminAuthModal?.addEventListener("click", (e) => {
+      if (e.target === adminAuthModal) closeAdminAuth();
+    });
+
+    adminAuthForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if ((adminPassInput?.value ?? "") === ADMIN_PASS) {
+        closeAdminAuth();
+        window.location.href = pendingAdminHref;
+      } else if (adminAuthErr) {
+        adminAuthErr.textContent = "Incorrect password.";
+        adminPassInput?.select();
+      }
+    });
+
+    const cartModal = $("#cartModal");
+    const cartBox = $("#cartBox");
+    const checkoutModal = $("#checkoutModal");
+    const checkoutBox = $("#checkoutBox");
 
     function generateOrderNumber() {
-      const randomPart = Math.floor(1000 + Math.random() * 9000);
-      const timePart = Date.now().toString().slice(-4);
-      return `ORD-${timePart}${randomPart}`;
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const ts = Date.now().toString().slice(-4);
+      return `ORD-${ts}${rand}`;
     }
 
     function saveFallbackOrder(orderRecord) {
@@ -118,28 +233,14 @@
       if (window.STARK_DB?.createDemoOrder) {
         try {
           await window.STARK_DB.createDemoOrder(orderPayload);
-        } catch {
-          try {
-            await window.STARK_DB.createDemoOrder({
-              ...orderPayload.items[0],
-              orderNumber: orderPayload.orderNumber,
-              customerName: orderPayload.customerName,
-              phone: orderPayload.phone,
-              address: orderPayload.address,
-              governorate: orderPayload.governorate,
-              items: orderPayload.items,
-              total: orderPayload.total
-            });
-          } catch {}
-        }
+        } catch {}
       }
     }
 
     function openCheckoutModal() {
       const items = readBag();
       if (!items.length || !checkoutModal || !checkoutBox) return;
-
-      const subtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+      const subtotal = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 1), 0);
 
       checkoutBox.innerHTML = `
         <button class="x" type="button" id="closeCheckoutX" aria-label="Close checkout">×</button>
@@ -151,12 +252,10 @@
             <label for="custName">الاسم / Full Name *</label>
             <input type="text" id="custName" name="customerName" placeholder="Enter your full name" required>
           </div>
-
           <div class="field-group">
             <label for="custPhone">رقم التلفون / Phone Number *</label>
             <input type="tel" id="custPhone" name="phone" placeholder="01xxxxxxxxx" required>
           </div>
-
           <div class="field-group">
             <label for="custGov">المحافظة / Governorate *</label>
             <select id="custGov" name="governorate" required>
@@ -164,7 +263,6 @@
               ${EGYPT_GOVERNORATES.map((gov) => `<option value="${gov}">${gov}</option>`).join("")}
             </select>
           </div>
-
           <div class="field-group">
             <label for="custAddress">العنوان / Address *</label>
             <input type="text" id="custAddress" name="address" placeholder="Street, building, floor, apartment..." required>
@@ -172,37 +270,30 @@
 
           <div class="checkout-summary">
             <div style="font-weight:700;margin-bottom:6px;">Order Items (${items.length})</div>
-            ${items
-              .map(
-                (item) => `
-                  <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;">
-                    <span>${item.title || item.name || "Item"} (${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1})${item.oldPrice && Number(item.oldPrice) > Number(item.price) ? ` <span class="offer-tag">OFFER</span>` : ""}</span>
-                    <b>${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
-                  </div>`
-              )
-              .join("")}
-            <div class="cart-total">
-              <span>Total</span>
-              <span>${fmt(subtotal)}</span>
-            </div>
+            ${items.map((item) => `
+              <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;">
+                <span>${item.title || item.name || "Item"} (${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1})${item.oldPrice && Number(item.oldPrice) > Number(item.price) ? ` <span class="offer-tag">OFFER</span>` : ""}</span>
+                <b>${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
+              </div>
+            `).join("")}
+            <div class="cart-total"><span>Total</span><span>${fmt(subtotal)}</span></div>
           </div>
 
           <p id="checkoutErr" style="color:#b91c1c;font-size:14px;font-weight:700;min-height:18px;"></p>
-
           <button type="submit" class="btn btn-dark" id="confirmOrderBtn" style="width:100%;">CONFIRM ORDER</button>
         </form>
       `;
 
-      document.getElementById("closeCheckoutX")?.addEventListener("click", closeCheckoutModal);
+      $("#closeCheckoutX", checkoutBox)?.addEventListener("click", closeCheckoutModal);
 
-      document.getElementById("checkoutForm")?.addEventListener("submit", async (e) => {
+      $("#checkoutForm", checkoutBox)?.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const customerName = document.getElementById("custName")?.value.trim() || "";
-        const phone = document.getElementById("custPhone")?.value.trim() || "";
-        const governorate = document.getElementById("custGov")?.value.trim() || "";
-        const address = document.getElementById("custAddress")?.value.trim() || "";
-        const errEl = document.getElementById("checkoutErr");
-        const submitBtn = document.getElementById("confirmOrderBtn");
+        const customerName = $("#custName", checkoutBox)?.value.trim() || "";
+        const phone = $("#custPhone", checkoutBox)?.value.trim() || "";
+        const governorate = $("#custGov", checkoutBox)?.value.trim() || "";
+        const address = $("#custAddress", checkoutBox)?.value.trim() || "";
+        const errEl = $("#checkoutErr", checkoutBox);
+        const submitBtn = $("#confirmOrderBtn", checkoutBox);
 
         if (!customerName || !phone || !governorate || !address) {
           if (errEl) errEl.textContent = "Please fill in Name, Phone, Governorate, and Address.";
@@ -237,18 +328,16 @@
 
         await persistOrderToAdmin(orderRecord);
         writeBag([]);
-        updateBagBadge();
+        updateCartBadge();
 
         checkoutBox.innerHTML = `
           <button class="x" type="button" id="closeOrderDoneX" aria-label="Close">×</button>
           <h3 style="margin-bottom:6px;">Order Confirmed</h3>
           <p class="muted">Your order has been sent to the store dashboard.</p>
-
           <div class="order-badge-box">
             <div class="muted" style="font-size:13px;font-weight:700;text-transform:uppercase;">Order Number</div>
             <div class="order-code">${orderNumber}</div>
           </div>
-
           <div class="checkout-summary">
             <div><b>Name:</b> ${customerName}</div>
             <div><b>Phone:</b> ${phone}</div>
@@ -256,103 +345,97 @@
             <div><b>Address:</b> ${address}</div>
             <div style="margin-top:6px;"><b>Total:</b> ${fmt(subtotal)}</div>
           </div>
-
           <button type="button" class="btn btn-dark" id="doneOrderBtn" style="margin-top:14px;width:100%;">DONE</button>
         `;
 
-        document.getElementById("closeOrderDoneX")?.addEventListener("click", closeCheckoutModal);
-        document.getElementById("doneOrderBtn")?.addEventListener("click", closeCheckoutModal);
+        $("#closeOrderDoneX", checkoutBox)?.addEventListener("click", closeCheckoutModal);
+        $("#doneOrderBtn", checkoutBox)?.addEventListener("click", closeCheckoutModal);
       });
 
       checkoutModal.classList.add("open");
       checkoutModal.setAttribute("aria-hidden", "false");
-      syncLock();
+      syncBodyLock();
     }
 
     function closeCheckoutModal() {
       if (!checkoutModal) return;
       checkoutModal.classList.remove("open");
       checkoutModal.setAttribute("aria-hidden", "true");
-      syncLock();
+      syncBodyLock();
     }
 
-    function openBag(goToCheckout = false) {
-      if (goToCheckout) {
-        closeBag();
-        openCheckoutModal();
-        return;
-      }
-
+    function openCartModal() {
+      if (!cartModal || !cartBox) return;
       const items = readBag();
-      const total = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
-      bagBox.innerHTML = `
+      const total = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 1), 0);
+
+      cartBox.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border);">
           <h3>Your Bag (${items.reduce((s, i) => s + Number(i.qty || 1), 0)})</h3>
-          <button class="x" type="button" id="closeBagX" aria-label="Close bag" style="position:static;">×</button>
+          <button class="x" type="button" id="closeCartX" aria-label="Close bag" style="position:static;">×</button>
         </div>
         ${
           items.length
             ? `
               <div class="bag-items">
-                ${items
-                  .map((item, idx) => {
-                    const thumbSrc = item.img || item.image || "";
-                    const hasOffer = Boolean(item.oldPrice && Number(item.oldPrice) > Number(item.price));
-                    return `
-                      <div class="bag-card">
-                        ${thumbSrc ? `<img class="bag-thumb" src="${thumbSrc}" alt="${item.title || "Product"}">` : `<div class="bag-thumb"></div>`}
-                        <div>
-                          <b style="display:block;font-size:15px;">${item.title || item.name || "Product"}${hasOffer ? ` <span class="offer-tag">OFFER</span>` : ""}</b>
-                          <div class="muted" style="font-size:13px;margin:2px 0 6px;">${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1}</div>
-                          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                            <b style="font-size:15px;">${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
-                            <button type="button" class="btn btn-dark small rm-item" data-idx="${idx}">Remove</button>
-                          </div>
+                ${items.map((item, idx) => {
+                  const thumbSrc = item.img || item.image || "";
+                  const hasOffer = Boolean(item.oldPrice && Number(item.oldPrice) > Number(item.price));
+                  return `
+                    <div class="bag-card">
+                      ${thumbSrc ? `<img class="bag-thumb" src="${thumbSrc}" alt="${item.title || "Product"}">` : `<div class="bag-thumb"></div>`}
+                      <div>
+                        <b style="display:block;font-size:15px;">${item.title || item.name || "Product"}${hasOffer ? ` <span class="offer-tag">OFFER</span>` : ""}</b>
+                        <div class="muted" style="font-size:13px;margin:2px 0 6px;">${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1}</div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                          <b style="font-size:15px;">${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
+                          <button type="button" class="btn btn-dark small rm-cart" data-idx="${idx}">Remove</button>
                         </div>
                       </div>
-                    `;
-                  })
-                  .join("")}
+                    </div>
+                  `;
+                }).join("")}
               </div>
               <div class="bag-footer">
                 <div class="cart-total"><span>Total</span><span>${fmt(total)}</span></div>
-                <button type="button" class="btn btn-dark" id="openCheckoutFromBagBtn" style="margin-top:14px;width:100%;">BUY / CHECKOUT</button>
+                <button type="button" class="btn btn-dark" id="openCheckoutBtn" style="margin-top:14px;width:100%;">BUY / CHECKOUT</button>
               </div>
             `
             : `<p class="muted" style="margin-top:18px;">Your bag is empty.</p>`
         }
       `;
 
-      document.getElementById("closeBagX")?.addEventListener("click", closeBag);
-      bagBox.querySelectorAll(".rm-item").forEach((b) => {
-        b.addEventListener("click", () => {
+      $("#closeCartX", cartBox)?.addEventListener("click", closeCartModal);
+      $$(".rm-cart", cartBox).forEach((btn) => {
+        btn.addEventListener("click", () => {
           const next = readBag();
-          next.splice(Number(b.dataset.idx), 1);
+          next.splice(Number(btn.dataset.idx), 1);
           writeBag(next);
-          updateBagBadge();
-          openBag(false);
+          updateCartBadge();
+          openCartModal();
         });
       });
 
-      document.getElementById("openCheckoutFromBagBtn")?.addEventListener("click", () => {
-        closeBag();
+      $("#openCheckoutBtn", cartBox)?.addEventListener("click", () => {
+        closeCartModal();
         openCheckoutModal();
       });
 
-      bagModal.classList.add("open");
-      bagModal.setAttribute("aria-hidden", "false");
-      syncLock();
+      cartModal.classList.add("open");
+      cartModal.setAttribute("aria-hidden", "false");
+      syncBodyLock();
     }
 
-    function closeBag() {
-      bagModal.classList.remove("open");
-      bagModal.setAttribute("aria-hidden", "true");
-      syncLock();
+    function closeCartModal() {
+      if (!cartModal) return;
+      cartModal.classList.remove("open");
+      cartModal.setAttribute("aria-hidden", "true");
+      syncBodyLock();
     }
 
-    document.getElementById("bagOpenBtn")?.addEventListener("click", () => openBag(false));
-    bagModal?.addEventListener("click", (e) => {
-      if (e.target === bagModal) closeBag();
+    $("#cartBtn")?.addEventListener("click", openCartModal);
+    cartModal?.addEventListener("click", (e) => {
+      if (e.target === cartModal) closeCartModal();
     });
     checkoutModal?.addEventListener("click", (e) => {
       if (e.target === checkoutModal) closeCheckoutModal();
@@ -360,195 +443,215 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeCheckoutModal();
-        closeBag();
+        closeCartModal();
+        closeAdminAuth();
       }
     });
 
-    function getImages(p) {
-      if (Array.isArray(p.images) && p.images.length) return p.images;
-      const cImgs = (p.colors || []).map((c) => c.img).filter(Boolean);
-      if (cImgs.length) return [...new Set(cImgs)];
-      return p.image ? [p.image] : [];
+    function getStockQty(product, colorName, size) {
+      const inv = product?.inventory;
+      if (!inv || typeof inv !== "object") return null;
+      const key = `${colorName}::${size}`;
+      if (Object.prototype.hasOwnProperty.call(inv, key)) {
+        return Math.max(0, Number(inv[key] ?? 0));
+      }
+      return null;
     }
 
-    (async () => {
-      updateBagBadge();
-      const all = window.STARK_DB ? (await window.STARK_DB.init([]), window.STARK_DB.getProducts()) : [];
-      const params = new URLSearchParams(window.location.search);
-      const idParam = params.get("id");
-      let product = all.find((x) => String(x.id) === String(idParam));
-      if (!product && idParam !== null && !Number.isNaN(Number(idParam))) {
-        product = all[Number(idParam)];
-      }
-      if (!product) product = all[0];
+    function renderProductDetail(product, allProducts) {
+      const container = $("#pdpContainer");
+      if (!container) return;
 
-      const container = document.getElementById("pdpContent");
-      if (!product || !container) {
-        if (container) container.innerHTML = `<p class="muted">Product not found.</p>`;
+      if (!product) {
+        container.innerHTML = `<div class="empty">Product not found. <a href="index.html#trending" style="text-decoration:underline;">Return to store</a></div>`;
         return;
       }
 
-      const imgs = getImages(product);
-      const colors = Array.isArray(product.colors) && product.colors.length ? product.colors : [{ name: "Default", hex: "#111111", img: imgs[0] || "" }];
-      const sizes = Array.isArray(product.sizes) && product.sizes.length ? product.sizes : ["ONE SIZE"];
-      let activeColor = colors[0].name;
+      const title = product.title || product.name || "Product";
+      document.title = `${title} — STARK`;
+
+      const colors = product.colors && product.colors.length
+        ? product.colors
+        : [{ name: "Default", hex: "#111111", img: product.image || "" }];
+      const sizes = product.sizes && product.sizes.length ? product.sizes : ["M", "L", "XL"];
+      const galleryImages = [...new Set([
+        ...(product.images || []),
+        ...colors.map((c) => c.img),
+        product.image
+      ].filter(Boolean))];
+
+      let activeColorIdx = 0;
       let activeSize = sizes[0];
-      let mainIdx = 0;
-
-      function updateStockText() {
-        const el = document.getElementById("pdpStock");
-        if (!el) return;
-        const inv = product.inventory || {};
-        const key = `${activeColor}::${activeSize}`;
-        if (Object.prototype.hasOwnProperty.call(inv, key)) {
-          const qty = Number(inv[key] || 0);
-          el.textContent = qty > 0 ? `Stock (${activeColor} · ${activeSize}): ${qty} available` : `Out of stock (${activeColor} · ${activeSize})`;
-        } else {
-          el.textContent = "";
-        }
-      }
-
-      function renderGallery() {
-        const gal = document.getElementById("pdpGallery");
-        if (!gal) return;
-        const src = imgs[mainIdx] || imgs[0] || "";
-        const pct = getOfferDiscountPct(product);
-        gal.innerHTML = `
-          ${src ? `<img src="${src}" alt="${product.title}" style="width:100%;height:100%;object-fit:cover;display:block;">` : ""}
-          ${pct > 0 ? `<span class="card-offer-badge">OFFER -${pct}%</span>` : ""}
-        `;
-      }
+      let activeImg = colors[0]?.img || galleryImages[0] || "";
 
       container.innerHTML = `
         <div class="pdp-main">
-          <div class="pdp-gallery" id="pdpGallery"></div>
+          <div class="pdp-gallery">
+            ${activeImg ? `<img id="pdpMainImg" src="${activeImg}" alt="${title}" style="width:100%;height:100%;object-fit:cover;display:block;">` : ""}
+          </div>
           <div class="pdp-details">
-            <p class="tag">${product.category || product.tag || "STARK"}</p>
-            <h1>${product.title || product.name}</h1>
-            <div class="pdp-price">${priceHTML(product)}</div>
-            <p class="pdp-desc">${product.description || "Designed with STARK street standards."}</p>
+            <div class="tag">${product.category || product.tag || "STARK"}</div>
+            <h1>${title}</h1>
+            <div class="pdp-price" id="pdpPriceDisplay">${formatPriceHTML(product, activeSize)}</div>
 
             <div class="opt">
-              <b>Color: <span id="pdpColName">${activeColor}</span></b>
-              <div class="opts">
-                ${colors
-                  .map(
-                    (c, idx) =>
-                      `<button type="button" class="sw ${idx === 0 ? "on" : ""}" data-color="${c.name}" data-img="${c.img || ""}" style="background:${c.hex || "#111111"}" aria-label="${c.name}"></button>`
-                  )
-                  .join("")}
+              <b>Color: <span id="pdpColorName">${colors[0].name}</span></b>
+              <div class="opts" id="pdpColors">
+                ${colors.map((c, idx) => `<button type="button" class="sw ${idx === 0 ? "on" : ""}" data-cidx="${idx}" title="${c.name}" style="background:${c.hex || "#111111"}"></button>`).join("")}
               </div>
             </div>
 
             <div class="opt">
-              <b>Size</b>
-              <div class="opts">
-                ${sizes
-                  .map((sz, idx) => `<button type="button" class="sz ${idx === 0 ? "on" : ""}" data-size="${sz}">${sz}</button>`)
-                  .join("")}
+              <b>Size / ML:</b>
+              <div class="opts" id="pdpSizes">
+                ${sizes.map((sz) => `<button type="button" class="sz ${sz === activeSize ? "on" : ""}" data-sz="${sz}">${sz}</button>`).join("")}
               </div>
             </div>
 
-            <p class="stock-info" id="pdpStock"></p>
+            <div class="stock-info" id="pdpStockInfo"></div>
 
             <div class="pdp-actions">
               <button type="button" class="btn btn-outline" id="addToBagBtn">ADD TO BAG</button>
               <button type="button" class="btn btn-dark" id="buyNowBtn">BUY NOW</button>
             </div>
+
+            <p class="pdp-desc">${product.description || ""}</p>
           </div>
         </div>
       `;
 
-      renderGallery();
-      updateStockText();
+      const refreshStockAndPrice = () => {
+        const chosenColor = colors[activeColorIdx]?.name || "Default";
+        const priceEl = $("#pdpPriceDisplay", container);
+        if (priceEl) {
+          priceEl.innerHTML = formatPriceHTML(product, activeSize);
+        }
 
-      container.querySelectorAll(".sw").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          container.querySelectorAll(".sw").forEach((b) => b.classList.remove("on"));
-          btn.classList.add("on");
-          activeColor = btn.dataset.color;
-          document.getElementById("pdpColName").textContent = activeColor;
-          if (btn.dataset.img) {
-            const found = imgs.indexOf(btn.dataset.img);
-            if (found >= 0) {
-              mainIdx = found;
-              renderGallery();
+        const qty = getStockQty(product, chosenColor, activeSize);
+        const stockEl = $("#pdpStockInfo", container);
+        const addBtn = $("#addToBagBtn", container);
+        const buyBtn = $("#buyNowBtn", container);
+        if (!stockEl) return;
+
+        if (qty === null) {
+          stockEl.textContent = "In stock";
+          stockEl.style.color = "#15803d";
+          if (addBtn) addBtn.disabled = false;
+          if (buyBtn) buyBtn.disabled = false;
+        } else if (qty > 0) {
+          stockEl.textContent = `In stock: ${qty} available`;
+          stockEl.style.color = qty <= 3 ? "#b45309" : "#15803d";
+          if (addBtn) addBtn.disabled = false;
+          if (buyBtn) buyBtn.disabled = false;
+        } else {
+          stockEl.textContent = "Out of stock for this selection";
+          stockEl.style.color = "#b91c1c";
+          if (addBtn) addBtn.disabled = true;
+          if (buyBtn) buyBtn.disabled = true;
+        }
+      };
+
+      refreshStockAndPrice();
+
+      $$("#pdpColors .sw", container).forEach((swBtn) => {
+        swBtn.addEventListener("click", () => {
+          activeColorIdx = Number(swBtn.dataset.cidx || 0);
+          $$("#pdpColors .sw", container).forEach((b) => b.classList.toggle("on", b === swBtn));
+          const chosen = colors[activeColorIdx];
+          if (chosen) {
+            $("#pdpColorName", container).textContent = chosen.name;
+            if (chosen.img) {
+              activeImg = chosen.img;
+              const imgEl = $("#pdpMainImg", container);
+              if (imgEl) imgEl.src = chosen.img;
             }
           }
-          updateStockText();
+          refreshStockAndPrice();
         });
       });
 
-      container.querySelectorAll(".sz").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          container.querySelectorAll(".sz").forEach((b) => b.classList.remove("on"));
-          btn.classList.add("on");
-          activeSize = btn.dataset.size;
-          updateStockText();
+      $$("#pdpSizes .sz", container).forEach((szBtn) => {
+        szBtn.addEventListener("click", () => {
+          activeSize = szBtn.dataset.sz;
+          $$("#pdpSizes .sz", container).forEach((b) => b.classList.toggle("on", b === szBtn));
+          refreshStockAndPrice();
         });
       });
 
-      function pushCurrentToBag() {
+      const buildBagItem = () => {
+        const chosenColor = colors[activeColorIdx] || { name: "Default", img: activeImg };
+        const { price, oldPrice } = getEffectivePricing(product, activeSize);
+        return {
+          id: product.id || title,
+          title,
+          name: title,
+          price,
+          oldPrice,
+          colorName: chosenColor.name,
+          size: activeSize,
+          qty: 1,
+          img: chosenColor.img || activeImg || product.image || ""
+        };
+      };
+
+      $("#addToBagBtn", container)?.addEventListener("click", () => {
         const bag = readBag();
-        const title = product.title || product.name;
-        const hasOffer = Boolean(product.oldPrice && Number(product.oldPrice) > Number(product.price));
-        const found = bag.find((i) => i.title === title && i.colorName === activeColor && i.size === activeSize);
-        if (found) {
-          found.qty += 1;
-          found.price = product.price || 0;
-          found.oldPrice = hasOffer ? Number(product.oldPrice) : undefined;
-        } else {
-          bag.push({
-            id: product.id || "",
-            title,
-            colorName: activeColor,
-            size: activeSize,
-            qty: 1,
-            price: product.price || 0,
-            oldPrice: hasOffer ? Number(product.oldPrice) : undefined,
-            img: imgs[0] || ""
-          });
-        }
+        bag.push(buildBagItem());
         writeBag(bag);
-        updateBagBadge();
-      }
-
-      document.getElementById("addToBagBtn")?.addEventListener("click", (e) => {
-        pushCurrentToBag();
-        const b = e.currentTarget;
-        b.textContent = "ADDED TO BAG ✓";
-        setTimeout(() => {
-          b.textContent = "ADD TO BAG";
-        }, 1100);
+        updateCartBadge();
+        openCartModal();
       });
 
-      document.getElementById("buyNowBtn")?.addEventListener("click", () => {
-        pushCurrentToBag();
-        openBag(true);
+      $("#buyNowBtn", container)?.addEventListener("click", () => {
+        const bag = readBag();
+        bag.push(buildBagItem());
+        writeBag(bag);
+        updateCartBadge();
+        openCheckoutModal();
       });
 
-      const relGrid = document.getElementById("relatedGrid");
-      const others = all.filter((x) => x !== product).slice(0, 4);
-      if (relGrid && others.length) {
-        relGrid.innerHTML = others
-          .map((item) => {
-            const img = getImages(item)[0] || "";
-            const link = `product.html?id=${encodeURIComponent(item.id || "")}`;
-            const relPct = getOfferDiscountPct(item);
-            return `
-              <article class="card">
-                <a class="thumb" href="${link}">
-                  ${img ? `<img src="${img}" alt="${item.title}" style="width:100%;height:100%;object-fit:cover;display:block;">` : ""}
-                  ${relPct > 0 ? `<span class="card-offer-badge">-${relPct}%</span>` : ""}
-                </a>
-                <h4><a href="${link}">${item.title || item.name}</a></h4>
-                <div class="price">${priceHTML(item)}</div>
-                <div class="more"><a class="card-btn" href="${link}">View details</a></div>
-              </article>
-            `;
-          })
-          .join("");
+      const related = allProducts.filter((p) => p !== product).slice(0, 4);
+      const relSec = $("#relatedSection");
+      const relGrid = $("#relatedGrid");
+      if (related.length && relSec && relGrid) {
+        relSec.style.display = "block";
+        relGrid.innerHTML = "";
+        related.forEach((relProd) => {
+          const relIdx = allProducts.findIndex((item) => item === relProd);
+          const relTitle = relProd.title || relProd.name || "Product";
+          const relImg = relProd.image || relProd.colors?.[0]?.img || "";
+          const relHref = `product.html?id=${encodeURIComponent(relProd.id || String(relIdx))}`;
+          const pct = getOfferPct(relProd);
+          const card = document.createElement("article");
+          card.className = "card";
+          card.innerHTML = `
+            <a class="thumb" href="${relHref}" style="display:block;">
+              ${pct > 0 ? `<span class="card-offer-badge">-${pct}%</span>` : ""}
+              ${relImg ? `<img src="${relImg}" alt="${relTitle}" style="width:100%;height:100%;object-fit:cover;display:block;">` : ""}
+            </a>
+            <h4><a href="${relHref}">${relTitle}</a></h4>
+            <div class="price">${formatPriceHTML(relProd)}</div>
+            <div class="more"><a class="card-btn" href="${relHref}">View details</a></div>
+          `;
+          relGrid.appendChild(card);
+        });
       }
+    }
+
+    (async () => {
+      updateCartBadge();
+      let list = [];
+      if (window.STARK_DB) {
+        await window.STARK_DB.init([]);
+        list = window.STARK_DB.getProducts();
+      }
+      const params = new URLSearchParams(window.location.search);
+      const idParam = params.get("id");
+      let found = list.find((p) => String(p.id) === String(idParam));
+      if (!found && idParam !== null && /^\d+$/.test(idParam)) {
+        found = list[Number(idParam)];
+      }
+      renderProductDetail(found, list);
     })();
   </script>
 </body>
