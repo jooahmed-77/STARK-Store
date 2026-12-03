@@ -476,7 +476,7 @@ svg {
   justify-content: space-between;
   align-items: flex-end;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .section-head h2 {
@@ -489,6 +489,36 @@ svg {
   font-size: 15px;
   font-weight: 700;
   padding: 6px 2px;
+}
+
+.category-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.cat-pill {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.cat-pill:hover {
+  border-color: var(--ink);
+}
+
+.cat-pill.on {
+  background: var(--ink);
+  color: #ffffff;
+  border-color: var(--ink);
 }
 
 .grid {
