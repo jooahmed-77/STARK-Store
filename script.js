@@ -299,11 +299,39 @@ adminAuthForm?.addEventListener("submit", (e) => {
   }
 });
 
-/* ---------- Search Bar ---------- */
+/* ---------- Search Bar & Category Filter ---------- */
 let products = [];
+let categories = ["HOODIES", "WATCHES", "PERFUMES"];
+let activeCategory = "";
 let searchQuery = "";
 const searchBar = $("#searchBar");
 const searchInput = $("#searchInput");
+const categoryBar = $("#categoryBar");
+
+function renderCategoryBar() {
+  if (!categoryBar) return;
+  const list = window.STARK_DB?.getCategories
+    ? window.STARK_DB.getCategories()
+    : categories;
+  categories = list;
+
+  categoryBar.innerHTML = list
+    .map((cat) => {
+      const upper = String(cat || "").toUpperCase();
+      const isActive = activeCategory === upper;
+      return `<button type="button" class="cat-pill${isActive ? " active" : ""}" data-cat="${upper}" aria-pressed="${isActive}">${upper}</button>`;
+    })
+    .join("");
+
+  $$(".cat-pill", categoryBar).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const picked = String(btn.dataset.cat || "").toUpperCase();
+      activeCategory = activeCategory === picked ? "" : picked;
+      renderCategoryBar();
+      renderProducts();
+    });
+  });
+}
 
 $("#searchToggleBtn")?.addEventListener("click", () => {
   searchBar?.classList.toggle("open");
@@ -325,7 +353,9 @@ $("#clearSearchBtn")?.addEventListener("click", () => {
 
 $("#viewAllBtn")?.addEventListener("click", () => {
   searchQuery = "";
+  activeCategory = "";
   if (searchInput) searchInput.value = "";
+  renderCategoryBar();
   renderProducts();
   $("#trending")?.scrollIntoView({ behavior: "smooth" });
 });
@@ -508,7 +538,6 @@ async function persistOrderToAdmin(orderPayload) {
     try {
       await window.STARK_DB.createDemoOrder(orderPayload);
     } catch {
-      // Fallback already saved locally; try passing first item if store expects an item shape
       try {
         await window.STARK_DB.createDemoOrder({
           ...orderPayload.items[0],
@@ -766,11 +795,14 @@ function renderProducts() {
   const grid = $("#productGrid");
   if (!grid) return;
 
-  const filtered = searchQuery
-    ? products.filter((p) =>
-        [p.title || p.name || "", p.category || "", p.tag || ""].join(" ").toLowerCase().includes(searchQuery)
-      )
-    : products;
+  const filtered = products.filter((p) => {
+    const pCat = String(p.category || p.tag || "").trim().toUpperCase();
+    const matchesCat = !activeCategory || pCat === activeCategory;
+    const matchesSearch =
+      !searchQuery ||
+      [p.title || p.name || "", p.category || "", p.tag || ""].join(" ").toLowerCase().includes(searchQuery);
+    return matchesCat && matchesSearch;
+  });
 
   if (!filtered.length) {
     grid.innerHTML = '<p class="empty">No matching products found.</p>';
@@ -822,10 +854,13 @@ $("#nlForm")?.addEventListener("submit", (e) => {
 /* ---------- Boot ---------- */
 (async () => {
   updateCartBadge();
+  renderCategoryBar();
   if (window.STARK_DB) {
     await window.STARK_DB.init([]);
     products = window.STARK_DB.getProducts();
+    categories = window.STARK_DB.getCategories();
   }
+  renderCategoryBar();
   showSlide(slideIndex);
   renderProducts();
 })();
