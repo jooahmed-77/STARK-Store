@@ -62,10 +62,17 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
-const priceHTML = (p) =>
-  p.price
-    ? `${fmt(p.price)}${p.oldPrice ? ` <s>${fmt(p.oldPrice)}</s>` : ""}`
-    : `<span class="soon">Price coming soon</span>`;
+function getOfferDiscountPct(p) {
+  const price = Number(p?.price || 0);
+  const oldPrice = Number(p?.oldPrice || 0);
+  if (!price || !oldPrice || oldPrice <= price) return 0;
+  return Math.round(((oldPrice - price) / oldPrice) * 100);
+}
+const priceHTML = (p) => {
+  if (!p.price) return `<span class="soon">Price coming soon</span>`;
+  const pct = getOfferDiscountPct(p);
+  return `${fmt(p.price)}${p.oldPrice && Number(p.oldPrice) > Number(p.price) ? ` <s>${fmt(p.oldPrice)}</s>` : ""}${pct > 0 ? ` <span class="offer-tag">OFFER -${pct}%</span>` : ""}`;
+};
 
 function anyOverlayOpen() {
   return Boolean(
@@ -299,39 +306,11 @@ adminAuthForm?.addEventListener("submit", (e) => {
   }
 });
 
-/* ---------- Search Bar & Category Filter ---------- */
+/* ---------- Search Bar ---------- */
 let products = [];
-let categories = ["HOODIES", "WATCHES", "PERFUMES"];
-let activeCategory = "";
 let searchQuery = "";
 const searchBar = $("#searchBar");
 const searchInput = $("#searchInput");
-const categoryBar = $("#categoryBar");
-
-function renderCategoryBar() {
-  if (!categoryBar) return;
-  const list = window.STARK_DB?.getCategories
-    ? window.STARK_DB.getCategories()
-    : categories;
-  categories = list;
-
-  categoryBar.innerHTML = list
-    .map((cat) => {
-      const upper = String(cat || "").toUpperCase();
-      const isActive = activeCategory === upper;
-      return `<button type="button" class="cat-pill${isActive ? " active" : ""}" data-cat="${upper}" aria-pressed="${isActive}">${upper}</button>`;
-    })
-    .join("");
-
-  $$(".cat-pill", categoryBar).forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const picked = String(btn.dataset.cat || "").toUpperCase();
-      activeCategory = activeCategory === picked ? "" : picked;
-      renderCategoryBar();
-      renderProducts();
-    });
-  });
-}
 
 $("#searchToggleBtn")?.addEventListener("click", () => {
   searchBar?.classList.toggle("open");
@@ -353,9 +332,7 @@ $("#clearSearchBtn")?.addEventListener("click", () => {
 
 $("#viewAllBtn")?.addEventListener("click", () => {
   searchQuery = "";
-  activeCategory = "";
   if (searchInput) searchInput.value = "";
-  renderCategoryBar();
   renderProducts();
   $("#trending")?.scrollIntoView({ behavior: "smooth" });
 });
@@ -447,9 +424,11 @@ function sliderHTML(product) {
     );
   }
   const hasMultiple = slides.length > 1;
+  const pct = getOfferDiscountPct(product);
   return `
     <div class="slider">
       <div class="track">${slides.join("")}</div>
+      ${pct > 0 ? `<span class="card-offer-badge">-${pct}%</span>` : ""}
       ${
         hasMultiple
           ? `
@@ -595,7 +574,7 @@ function openCheckoutModal() {
           .map(
             (item) => `
               <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;">
-                <span>${item.title || item.name || "Item"} (${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1})</span>
+                <span>${item.title || item.name || "Item"} (${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1})${item.oldPrice && Number(item.oldPrice) > Number(item.price) ? ` <span class="offer-tag">OFFER</span>` : ""}</span>
                 <b>${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
               </div>`
           )
@@ -713,11 +692,12 @@ function openCartModal() {
             ${items
               .map((item, index) => {
                 const thumbSrc = item.img || item.image || "";
+                const hasOffer = Boolean(item.oldPrice && Number(item.oldPrice) > Number(item.price));
                 return `
                   <div class="bag-card">
                     ${thumbSrc ? `<img class="bag-thumb" src="${thumbSrc}" alt="${item.title || "Product"}">` : `<div class="bag-thumb"></div>`}
                     <div>
-                      <b style="display:block;font-size:15px;">${item.title || item.name || "Product"}</b>
+                      <b style="display:block;font-size:15px;">${item.title || item.name || "Product"}${hasOffer ? ` <span class="offer-tag">OFFER</span>` : ""}</b>
                       <div class="muted" style="font-size:13px;margin:2px 0 6px;">${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1}</div>
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                         <b style="font-size:15px;">${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
@@ -795,14 +775,11 @@ function renderProducts() {
   const grid = $("#productGrid");
   if (!grid) return;
 
-  const filtered = products.filter((p) => {
-    const pCat = String(p.category || p.tag || "").trim().toUpperCase();
-    const matchesCat = !activeCategory || pCat === activeCategory;
-    const matchesSearch =
-      !searchQuery ||
-      [p.title || p.name || "", p.category || "", p.tag || ""].join(" ").toLowerCase().includes(searchQuery);
-    return matchesCat && matchesSearch;
-  });
+  const filtered = searchQuery
+    ? products.filter((p) =>
+        [p.title || p.name || "", p.category || "", p.tag || ""].join(" ").toLowerCase().includes(searchQuery)
+      )
+    : products;
 
   if (!filtered.length) {
     grid.innerHTML = '<p class="empty">No matching products found.</p>';
@@ -854,13 +831,10 @@ $("#nlForm")?.addEventListener("submit", (e) => {
 /* ---------- Boot ---------- */
 (async () => {
   updateCartBadge();
-  renderCategoryBar();
   if (window.STARK_DB) {
     await window.STARK_DB.init([]);
     products = window.STARK_DB.getProducts();
-    categories = window.STARK_DB.getCategories();
   }
-  renderCategoryBar();
   showSlide(slideIndex);
   renderProducts();
 })();
