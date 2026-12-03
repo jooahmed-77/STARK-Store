@@ -192,6 +192,9 @@ svg {
 }
 
 .logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: 'Permanent Marker', cursive;
   font-size: 34px;
   font-style: italic;
@@ -201,8 +204,21 @@ svg {
 }
 
 .logo.big {
-  display: inline-block;
+  display: inline-flex;
   font-size: 40px;
+}
+
+.brand-logo-img {
+  max-height: 40px;
+  width: auto;
+  max-width: 140px;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-logo-img.big-img {
+  max-height: 50px;
+  max-width: 170px;
 }
 
 .header-icons {
@@ -450,7 +466,7 @@ svg {
   color: #ffffff;
 }
 
-/* Trending & Category Filter Bar & Product cards */
+/* Trending & Product cards */
 .trending {
   padding: 26px var(--pad) 0;
 }
@@ -460,7 +476,7 @@ svg {
   justify-content: space-between;
   align-items: flex-end;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .section-head h2 {
@@ -473,48 +489,6 @@ svg {
   font-size: 15px;
   font-weight: 700;
   padding: 6px 2px;
-}
-
-.category-bar {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 6px;
-  margin-bottom: 14px;
-}
-
-.category-bar::-webkit-scrollbar {
-  display: none;
-}
-
-.cat-pill {
-  flex: 0 0 auto;
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 8px;
-  border: 1px solid #d4d4ce;
-  background: #ffffff;
-  color: #222222;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
-}
-
-.cat-pill:hover {
-  border-color: var(--ink);
-}
-
-.cat-pill.active {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
 }
 
 .grid {
@@ -547,6 +521,34 @@ svg {
   border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
+}
+
+.card-offer-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  background: #b91c1c;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+.offer-tag {
+  display: inline-block;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  vertical-align: middle;
+  margin-left: 4px;
 }
 
 .slider {
