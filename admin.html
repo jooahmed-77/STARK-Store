@@ -32,6 +32,9 @@
     .grid label { display: block; font-size: 11px; color: #666666; text-transform: uppercase; margin-bottom: 3px; }
     .grid input, .grid select { width: 100%; }
     .cat-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 12px; }
+    .volume-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 10px; }
+    .vol-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+    .vol-row input { width: 140px; }
     .offer-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 10px; }
     .offer-toggle-lbl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
     .offer-badge-adm { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; margin-left: 6px; }
@@ -107,7 +110,7 @@
           <span style="color: #666; font-size: 12px;">(manage categories directly inside Products)</span>
           <div id="catChips" class="cat-chips"></div>
           <div class="crow" style="margin-bottom: 0;">
-            <input id="catNewInput" placeholder="New category (e.g. HOODIES, CAPS)" />
+            <input id="catNewInput" placeholder="New category (e.g. HOODIES, PERFUMES)" />
             <button class="b alt sm" id="catAddBtn" type="button">Add category</button>
           </div>
           <div class="ok" id="catOk"></div>
@@ -122,11 +125,21 @@
           <div>
             <label>Category</label>
             <select id="pCatSelect"></select>
-            <input id="pCat" list="cats" placeholder="Or type new category e.g. HOODIES" style="margin-top: 6px;" />
+            <input id="pCat" list="cats" placeholder="Or type new category e.g. PERFUMES" style="margin-top: 6px;" />
             <datalist id="cats"></datalist>
           </div>
-          <div><label>Price (EGP)</label><input id="pPrice" type="number" min="0" /></div>
-          <div><label>Sizes (comma separated)</label><input id="pSizes" placeholder="S, M, L, XL" /></div>
+          <div><label>Base / Starting Price (EGP)</label><input id="pPrice" type="number" min="0" /></div>
+          <div><label>Sizes / Volumes (comma separated)</label><input id="pSizes" placeholder="e.g. S, M, L, XL or 30 ML, 50 ML, 100 ML" /></div>
+        </div>
+
+        <div class="volume-box" id="volumePricingBox">
+          <div class="crow" style="margin: 0 0 6px;">
+            <b>Perfume ML / Volume Prices (أسعار خاصة لكل مللي في البرفيومز)</b>
+            <button class="b alt sm" id="syncVolFromSizesBtn" type="button">Sync from sizes/ML</button>
+            <button class="b alt sm" id="addVolPriceBtn" type="button">+ Add ML price</button>
+          </div>
+          <p style="color: #666; font-size: 12px; margin: 0 0 8px;">Set a specific price (and optional old/offer price) per ML size, e.g. 30 ML, 50 ML, 100 ML.</p>
+          <div id="volumePriceRows"></div>
         </div>
 
         <div class="offer-box">
@@ -154,7 +167,7 @@
         </div>
 
         <div class="stock-box">
-          <b>Stock by color &amp; size</b> <span style="color: #666; font-size: 12px;">(enter available pieces per size)</span>
+          <b>Stock by color &amp; size/ML</b> <span style="color: #666; font-size: 12px;">(enter available pieces per size/ML)</span>
           <div class="crow">
             <input type="number" id="bulkQty" min="0" value="10" style="width: 90px;" />
             <button class="b alt sm" id="fillAllBtn" type="button">Fill all</button>
@@ -236,7 +249,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EGP = (n) => Number(n || 0).toLocaleString() + " EGP";
 
-let products = [], orders = [], users = [], categories = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {};
+let products = [], orders = [], users = [], categories = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {}, volumePricing = {};
 
 async function refresh() {
   const d = await STARK_DB.getAdminData();
@@ -321,6 +334,113 @@ function syncCategoryControls(selectedCat = "") {
   }
 }
 
+function isPerfumeProductContext() {
+  const catText = (($("pCat")?.value || "") + " " + ($("pCatSelect")?.value || "")).toLowerCase();
+  const sizesText = ($("pSizes")?.value || "").toLowerCase();
+  return (
+    catText.includes("perfume") ||
+    catText.includes("fragrance") ||
+    catText.includes("عطر") ||
+    catText.includes("برفيوم") ||
+    /\b\d+\s*ml\b/i.test(sizesText) ||
+    sizesText.includes("مللي") ||
+    sizesText.includes("مل") ||
+    Object.keys(volumePricing).length > 0
+  );
+}
+
+function syncVolumeBoxVisibility() {
+  const box = $("volumePricingBox");
+  if (!box) return;
+  box.style.display = isPerfumeProductContext() ? "block" : "none";
+}
+
+function renderVolumePricingRows() {
+  const wrap = $("volumePriceRows");
+  if (!wrap) return;
+  const entries = Object.entries(volumePricing);
+  if (!entries.length) {
+    wrap.innerHTML = `<p style="color:#666;font-size:12px;margin:4px 0;">No ML prices added yet. Click "+ Add ML price" or "Sync from sizes/ML".</p>`;
+    return;
+  }
+
+  wrap.innerHTML = entries.map(([volKey, info], idx) => {
+    const priceVal = typeof info === "object" ? (info.price ?? "") : info;
+    const oldVal = typeof info === "object" ? (info.oldPrice ?? "") : "";
+    return `
+      <div class="vol-row" data-vidx="${idx}">
+        <input type="text" class="vol-label" value="${esc(volKey)}" placeholder="e.g. 50 ML" />
+        <input type="number" min="0" class="vol-price" value="${esc(priceVal)}" placeholder="Price EGP" />
+        <input type="number" min="0" class="vol-old" value="${esc(oldVal)}" placeholder="Old price (opt)" />
+        <button type="button" class="b red sm rm-vol-btn">×</button>
+      </div>`;
+  }).join("");
+
+  wrap.querySelectorAll(".vol-row").forEach((row) => {
+    const updateEntry = () => {
+      const lbl = (row.querySelector(".vol-label")?.value || "").trim().toUpperCase();
+      const prc = Number(row.querySelector(".vol-price")?.value || 0);
+      const oldP = Number(row.querySelector(".vol-old")?.value || 0);
+      const nextObj = {};
+      wrap.querySelectorAll(".vol-row").forEach((r) => {
+        const k = (r.querySelector(".vol-label")?.value || "").trim().toUpperCase();
+        const pv = Number(r.querySelector(".vol-price")?.value || 0);
+        const ov = Number(r.querySelector(".vol-old")?.value || 0);
+        if (k) {
+          nextObj[k] = {
+            price: pv > 0 ? pv : 0,
+            oldPrice: ov > 0 ? ov : 0
+          };
+        }
+      });
+      volumePricing = nextObj;
+      if (lbl && prc > 0 && !Number($("pPrice").value)) {
+        $("pPrice").value = oldP > prc ? oldP : prc;
+      }
+    };
+    row.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", updateEntry));
+    row.querySelector(".rm-vol-btn")?.addEventListener("click", () => {
+      const nextObj = {};
+      wrap.querySelectorAll(".vol-row").forEach((r, i) => {
+        if (i === idx) return;
+        const k = (r.querySelector(".vol-label")?.value || "").trim().toUpperCase();
+        const pv = Number(r.querySelector(".vol-price")?.value || 0);
+        const ov = Number(r.querySelector(".vol-old")?.value || 0);
+        if (k) nextObj[k] = { price: pv > 0 ? pv : 0, oldPrice: ov > 0 ? ov : 0 };
+      });
+      volumePricing = nextObj;
+      renderVolumePricingRows();
+    });
+  });
+}
+
+$("addVolPriceBtn")?.addEventListener("click", () => {
+  const existingKeys = Object.keys(volumePricing);
+  const candidate = !existingKeys.includes("30 ML")
+    ? "30 ML"
+    : !existingKeys.includes("50 ML")
+    ? "50 ML"
+    : !existingKeys.includes("100 ML")
+    ? "100 ML"
+    : `ML ${existingKeys.length + 1}`;
+  volumePricing[candidate] = { price: Number($("pPrice").value || 0) || 0, oldPrice: 0 };
+  renderVolumePricingRows();
+});
+
+$("syncVolFromSizesBtn")?.addEventListener("click", () => {
+  const sizes = getParsedSizes();
+  if (!sizes.length) return;
+  const next = {};
+  sizes.forEach((sz) => {
+    const prev = volumePricing[sz];
+    next[sz] = typeof prev === "object"
+      ? { price: Number(prev.price || 0), oldPrice: Number(prev.oldPrice || 0) }
+      : { price: Number(prev || $("pPrice").value || 0), oldPrice: 0 };
+  });
+  volumePricing = next;
+  renderVolumePricingRows();
+});
+
 function prodTable() {
   drawCategories();
   $("pTable").innerHTML =
@@ -349,7 +469,7 @@ function renderStockMatrix() {
   if (!wrap) return;
 
   if (!sizes.length || !activeColors.length) {
-    wrap.innerHTML = `<p style="color:#666;font-size:12px;margin-top:8px;">Enter color names and sizes, then tap "Update stock grid" if needed.</p>`;
+    wrap.innerHTML = `<p style="color:#666;font-size:12px;margin-top:8px;">Enter color names and sizes/ML, then tap "Update stock grid" if needed.</p>`;
     return;
   }
 
@@ -437,12 +557,18 @@ $("pCatSelect")?.addEventListener("change", (e) => {
   if (e.target.value) {
     $("pCat").value = e.target.value;
   }
+  syncVolumeBoxVisibility();
 });
 
 $("pCat")?.addEventListener("input", () => {
   const val = $("pCat").value.trim().toUpperCase();
   const sel = $("pCatSelect");
   if (sel) sel.value = categories.includes(val) ? val : "";
+  syncVolumeBoxVisibility();
+});
+
+$("pSizes")?.addEventListener("input", () => {
+  syncVolumeBoxVisibility();
 });
 
 function loadSettingsUI() {
@@ -551,7 +677,8 @@ function editP(id) {
     description: "",
     sizes: ["S", "M", "L", "XL"],
     colors: [{ name: "", hex: "#111111", img: "" }],
-    inventory: {}
+    inventory: {},
+    volumePricing: {}
   };
   const hasOffer = Boolean(p.oldPrice && Number(p.oldPrice) > Number(p.price) && Number(p.price) > 0);
 
@@ -565,8 +692,11 @@ function editP(id) {
   $("pDesc").value = p.description || "";
   $("pSizes").value = (p.sizes || []).join(", ");
   currentInv = { ...(p.inventory || {}) };
+  volumePricing = { ...(p.volumePricing || {}) };
   colors = (p.colors || []).map((c) => ({ ...c }));
   drawColors();
+  renderVolumePricingRows();
+  syncVolumeBoxVisibility();
   renderStockMatrix();
   $("pErr").textContent = "";
   $("pForm").classList.remove("hide");
@@ -694,18 +824,32 @@ $("pSave").onclick = async () => {
     const typedCat = $("pCat").value.trim().toUpperCase();
     const selectedCat = ($("pCatSelect")?.value || "").trim().toUpperCase();
     const cat = typedCat || selectedCat;
-    const basePrice = Number($("pPrice").value);
     const offerActive = Boolean($("pOfferActive").checked);
     const offerPrice = Number($("pOfferPrice").value);
     const sizes = getParsedSizes();
     const cs = colors.filter((c) => (c.name && c.name.trim()) || c.img);
+
+    const cleanedVolumes = {};
+    Object.entries(volumePricing).forEach(([k, v]) => {
+      const key = String(k || "").trim().toUpperCase();
+      if (!key) return;
+      const pv = typeof v === "object" ? Number(v.price || 0) : Number(v || 0);
+      const ov = typeof v === "object" ? Number(v.oldPrice || 0) : 0;
+      if (pv > 0) {
+        cleanedVolumes[key] = { price: pv, oldPrice: ov > pv ? ov : 0 };
+      }
+    });
+
+    const volPricesList = Object.values(cleanedVolumes).map((x) => Number(x.price || 0)).filter((n) => n > 0);
+    const rawBaseInput = Number($("pPrice").value);
+    const basePrice = rawBaseInput > 0 ? rawBaseInput : (volPricesList.length ? Math.min(...volPricesList) : 0);
 
     if (!title || !cat) {
       er.textContent = "Name and category are required.";
       return;
     }
     if (!(basePrice > 0)) {
-      er.textContent = "Enter a valid price greater than 0.";
+      er.textContent = "Enter a valid price or ML price greater than 0.";
       return;
     }
     if (offerActive && (!(offerPrice > 0) || offerPrice >= basePrice)) {
@@ -713,7 +857,7 @@ $("pSave").onclick = async () => {
       return;
     }
     if (!sizes.length) {
-      er.textContent = "Add at least one size.";
+      er.textContent = "Add at least one size or ML.";
       return;
     }
     if (!cs.length || cs.some((c) => !c.name || !c.name.trim() || !c.img)) {
@@ -750,6 +894,7 @@ $("pSave").onclick = async () => {
       price: finalPrice,
       oldPrice: finalOldPrice,
       offerActive,
+      volumePricing: cleanedVolumes,
       description: $("pDesc").value.trim(),
       sizes,
       image: uploadedColors[0].img,
@@ -763,7 +908,7 @@ $("pSave").onclick = async () => {
     editingId = null;
     $("pForm").classList.add("hide");
     await refresh();
-    ok.textContent = "Product and stock saved to Supabase successfully.";
+    ok.textContent = "Product, ML prices, and stock saved to Supabase successfully.";
   } catch (err) {
     er.textContent = err && err.message ? err.message : "Failed to save product.";
   }
