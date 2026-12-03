@@ -39,7 +39,10 @@
       <a href="#collection">Collections</a>
     </nav>
 
-    <a href="#hero" class="logo">STARK</a>
+    <a href="#hero" class="logo">
+      <img src="logo.png" alt="STARK" class="brand-logo-img" onload="this.nextElementSibling.style.display='none'" onerror="this.style.display='none'">
+      <span class="brand-logo-text">STARK</span>
+    </a>
 
     <nav class="nav nav-right" aria-label="Secondary navigation">
       <a href="#collection">About</a>
@@ -50,6 +53,9 @@
       <button class="icon-btn" id="searchToggleBtn" type="button" aria-label="Search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       </button>
+      <a class="icon-btn admin-gate" href="admin.html" aria-label="Admin Dashboard">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      </a>
       <button class="icon-btn cart" id="cartBtn" type="button" aria-label="Bag">
         <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>
         <b id="cartCount">0</b>
@@ -65,7 +71,10 @@
   <aside class="drawer" id="drawer" aria-hidden="true">
     <div class="drawer-panel">
       <div class="drawer-head">
-        <span class="logo drawer-logo">STARK</span>
+        <span class="logo drawer-logo">
+          <img src="logo.png" alt="STARK" class="brand-logo-img" onload="this.nextElementSibling.style.display='none'" onerror="this.style.display='none'">
+          <span class="brand-logo-text">STARK</span>
+        </span>
         <button type="button" id="closeDrawer" aria-label="Close menu">×</button>
       </div>
       <a href="#hero" class="drawer-link">Home</a>
@@ -109,7 +118,6 @@
       </div>
       <button type="button" class="view-all" id="viewAllBtn">View All →</button>
     </div>
-    <div class="category-bar" id="categoryBar" role="tablist" aria-label="Product categories"></div>
     <div class="grid" id="productGrid"></div>
   </section>
 
@@ -156,7 +164,10 @@
   <footer class="footer">
     <div class="footer-top">
       <div class="f-brand">
-        <a href="#hero" class="logo big">STARK</a>
+        <a href="#hero" class="logo big">
+          <img src="logo.png" alt="STARK" class="brand-logo-img big-img" onload="this.nextElementSibling.style.display='none'" onerror="this.style.display='none'">
+          <span class="brand-logo-text">STARK</span>
+        </a>
         <p>More than clothes.</p>
         <div class="socials">
           <a href="#newsletter" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></svg></a>
