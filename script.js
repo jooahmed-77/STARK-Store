@@ -62,16 +62,51 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
-function getOfferDiscountPct(p) {
-  const price = Number(p?.price || 0);
-  const oldPrice = Number(p?.oldPrice || 0);
+
+function getVolumeEntry(product, sizeOrVol) {
+  const map = product?.volumePricing || {};
+  const target = String(sizeOrVol || "").trim().toUpperCase();
+  if (!target) return null;
+  for (const [k, v] of Object.entries(map)) {
+    if (String(k).trim().toUpperCase() === target) {
+      const price = typeof v === "object" ? Number(v.price || 0) : Number(v || 0);
+      const oldPrice = typeof v === "object" ? Number(v.oldPrice || 0) : 0;
+      if (price > 0) return { price, oldPrice };
+    }
+  }
+  return null;
+}
+
+function getEffectiveProductPricing(product, sizeOrVol = "") {
+  const volEntry = getVolumeEntry(product, sizeOrVol);
+  if (volEntry) {
+    return {
+      price: volEntry.price,
+      oldPrice: volEntry.oldPrice > volEntry.price ? volEntry.oldPrice : 0
+    };
+  }
+  const volList = Object.values(product?.volumePricing || {})
+    .map((v) => (typeof v === "object" ? Number(v.price || 0) : Number(v || 0)))
+    .filter((n) => n > 0);
+  const price = Number(product?.price || 0) || (volList.length ? Math.min(...volList) : 0);
+  const oldPrice = Number(product?.oldPrice || 0);
+  return {
+    price,
+    oldPrice: oldPrice > price ? oldPrice : 0
+  };
+}
+
+function getOfferDiscountPct(p, sizeOrVol = "") {
+  const { price, oldPrice } = getEffectiveProductPricing(p, sizeOrVol);
   if (!price || !oldPrice || oldPrice <= price) return 0;
   return Math.round(((oldPrice - price) / oldPrice) * 100);
 }
-const priceHTML = (p) => {
-  if (!p.price) return `<span class="soon">Price coming soon</span>`;
-  const pct = getOfferDiscountPct(p);
-  return `${fmt(p.price)}${p.oldPrice && Number(p.oldPrice) > Number(p.price) ? ` <s>${fmt(p.oldPrice)}</s>` : ""}${pct > 0 ? ` <span class="offer-tag">OFFER -${pct}%</span>` : ""}`;
+
+const priceHTML = (p, sizeOrVol = "") => {
+  const { price, oldPrice } = getEffectiveProductPricing(p, sizeOrVol);
+  if (!price) return `<span class="soon">Price coming soon</span>`;
+  const pct = getOfferDiscountPct(p, sizeOrVol);
+  return `${fmt(price)}${oldPrice > price ? ` <s>${fmt(oldPrice)}</s>` : ""}${pct > 0 ? ` <span class="offer-tag">OFFER -${pct}%</span>` : ""}`;
 };
 
 function anyOverlayOpen() {
