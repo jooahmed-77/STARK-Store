@@ -34,6 +34,9 @@
     .offer-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 10px; }
     .offer-toggle-lbl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
     .offer-badge-adm { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; margin-left: 6px; }
+    .cat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .cat-chip { display: inline-flex; align-items: center; gap: 8px; background: #f5f5f3; border: 1px solid #dcdcd6; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .cat-chip button { background: transparent; border: 0; color: #b91c1c; font-weight: 900; cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
     .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #eeeeee; }
     .s-new { background: #fef3c7; }
     .s-confirmed { background: #dbeafe; }
@@ -156,6 +159,18 @@
 
     <section id="t-settings" class="hide">
       <div class="card">
+        <h3>Categories / الأقسام</h3>
+        <p style="color: #666; margin-top: 0;">Add or remove store categories synced with Supabase settings.</p>
+        <div id="catChips" class="cat-chips"></div>
+        <div class="crow">
+          <input id="catNewInput" placeholder="e.g. HOODIES, JACKETS, CAPS" />
+          <button class="b alt" id="catAddBtn" type="button">Add Category</button>
+        </div>
+        <div class="ok" id="catOk"></div>
+        <div class="msg" id="catErr"></div>
+      </div>
+
+      <div class="card">
         <h3>Hero Banner Image</h3>
         <p style="color: #666; margin-top: 0;">Choose a path/URL or upload an image to Supabase Storage for the main hero banner.</p>
         <div class="crow">
@@ -196,6 +211,8 @@
 
       <div class="card">
         <div class="crow"><button class="b grn" id="saveAllSettings" type="button">Save all settings</button></div>
+        <div class="ok" id="setOk"></div>
+        <div class="msg" id="setErr"></div>
       </div>
 
       <div class="card">
@@ -213,13 +230,14 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EGP = (n) => Number(n || 0).toLocaleString() + " EGP";
 
-let products = [], orders = [], users = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {};
+let products = [], orders = [], users = [], categories = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {};
 
 async function refresh() {
   const d = await STARK_DB.getAdminData();
   products = d.products || [];
   orders = d.orders || [];
   users = d.users || [];
+  categories = Array.isArray(d.categories) && d.categories.length ? [...d.categories] : STARK_DB.getCategories();
   $("pSyncErr").textContent = d.lastError ? ("Supabase notice: " + d.lastError) : "";
   render();
 }
@@ -285,7 +303,8 @@ function getPriceCellHTML(p) {
 }
 
 function prodTable() {
-  $("cats").innerHTML = [...new Set(products.map((p) => p.category))].map((c) => `<option value="${esc(c)}">`).join("");
+  const allCats = [...new Set([...categories, ...products.map((p) => p.category).filter(Boolean)])];
+  $("cats").innerHTML = allCats.map((c) => `<option value="${esc(c)}">`).join("");
   $("pTable").innerHTML =
     "<tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Sizes</th><th>Colors</th><th></th></tr>" +
     products.map((p) =>
@@ -386,8 +405,22 @@ function updateHeroPreview() {
   }
 }
 
+function drawCategories() {
+  const wrap = $("catChips");
+  if (!wrap) return;
+  wrap.innerHTML = categories.map((cat, idx) =>
+    `<span class="cat-chip">${esc(cat)}<button type="button" data-rm-cat="${idx}" title="Remove category">×</button></span>`
+  ).join("");
+
+  const allCats = [...new Set([...categories, ...products.map((p) => p.category).filter(Boolean)])];
+  $("cats").innerHTML = allCats.map((c) => `<option value="${esc(c)}">`).join("");
+}
+
 function loadSettingsUI() {
   const st = STARK_DB.getSettings();
+  categories = Array.isArray(st.categories) && st.categories.length ? [...st.categories] : STARK_DB.getCategories();
+  drawCategories();
+
   heroImage = st.heroImage || "";
   $("heroImgUrl").value = heroImage.startsWith("data:") ? "" : heroImage;
   updateHeroPreview();
@@ -404,6 +437,56 @@ function loadSettingsUI() {
   $("shipOther").value = sh.areas?.Other ?? 100;
   $("discountsText").value = (st.discounts || []).map((d) => [d.code, d.type, d.value, d.minSubtotal || 0, !!d.active].join(",")).join("\n");
 }
+
+$("catAddBtn").onclick = async () => {
+  const errEl = $("catErr");
+  const okEl = $("catOk");
+  errEl.textContent = "";
+  okEl.textContent = "";
+  const raw = ($("catNewInput").value || "").trim().toUpperCase();
+  if (!raw) {
+    errEl.textContent = "Enter a category name first.";
+    return;
+  }
+  if (categories.includes(raw)) {
+    errEl.textContent = "This category already exists.";
+    return;
+  }
+  try {
+    const nextCats = [...categories, raw];
+    await STARK_DB.saveCategories(nextCats);
+    categories = STARK_DB.getCategories();
+    $("catNewInput").value = "";
+    drawCategories();
+    okEl.textContent = `Category "${raw}" saved.`;
+  } catch (err) {
+    errEl.textContent = err && err.message ? err.message : "Failed to save category.";
+  }
+};
+
+$("catChips").onclick = async (e) => {
+  const btn = e.target.closest("[data-rm-cat]");
+  if (!btn) return;
+  const errEl = $("catErr");
+  const okEl = $("catOk");
+  errEl.textContent = "";
+  okEl.textContent = "";
+  const idx = Number(btn.dataset.rmCat);
+  if (categories.length <= 1) {
+    errEl.textContent = "Keep at least one category.";
+    return;
+  }
+  const removed = categories[idx];
+  const nextCats = categories.filter((_, i) => i !== idx);
+  try {
+    await STARK_DB.saveCategories(nextCats);
+    categories = STARK_DB.getCategories();
+    drawCategories();
+    okEl.textContent = `Removed "${removed}".`;
+  } catch (err) {
+    errEl.textContent = err && err.message ? err.message : "Failed to remove category.";
+  }
+};
 
 function drawPays() {
   $("payList").innerHTML = payments.map((p, i) =>
@@ -693,12 +776,17 @@ $("payAdd").onclick = () => {
 };
 
 $("saveAllSettings").onclick = async () => {
+  const setOk = $("setOk");
+  const setErr = $("setErr");
+  setOk.textContent = "";
+  setErr.textContent = "";
   try {
     const discounts = $("discountsText").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map((line) => {
       const [code, type, value, minSubtotal = 0, active = "true"] = line.split(",").map((x) => x.trim());
       return { code, type, value: Number(value), minSubtotal: Number(minSubtotal), active: active.toLowerCase() === "true" };
     });
     const settings = {
+      categories,
       heroImage,
       payments,
       shipping: {
@@ -714,9 +802,9 @@ $("saveAllSettings").onclick = async () => {
       discounts
     };
     await STARK_DB.saveSettings(settings);
-    alert("Settings saved to Supabase.");
+    setOk.textContent = "All settings and categories saved to Supabase.";
   } catch (x) {
-    alert(x.message);
+    setErr.textContent = x.message;
   }
 };
 
