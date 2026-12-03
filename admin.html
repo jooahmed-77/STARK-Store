@@ -31,11 +31,12 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
     .grid label { display: block; font-size: 11px; color: #666666; text-transform: uppercase; margin-bottom: 3px; }
     .grid input, .grid select { width: 100%; }
+    .cat-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 12px; }
     .offer-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 10px; }
     .offer-toggle-lbl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
     .offer-badge-adm { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; margin-left: 6px; }
     .cat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-    .cat-chip { display: inline-flex; align-items: center; gap: 8px; background: #f5f5f3; border: 1px solid #dcdcd6; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .cat-chip { display: inline-flex; align-items: center; gap: 8px; background: #ffffff; border: 1px solid #dcdcd6; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .cat-chip button { background: transparent; border: 0; color: #b91c1c; font-weight: 900; cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
     .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #eeeeee; }
     .s-new { background: #fef3c7; }
@@ -100,13 +101,30 @@
         <div class="ok" id="pOk"></div>
         <div class="msg" id="pSyncErr"></div>
         <div style="overflow: auto"><table id="pTable"></table></div>
+
+        <div class="cat-box">
+          <b>Categories / الأقسام</b>
+          <span style="color: #666; font-size: 12px;">(manage categories directly inside Products)</span>
+          <div id="catChips" class="cat-chips"></div>
+          <div class="crow" style="margin-bottom: 0;">
+            <input id="catNewInput" placeholder="New category (e.g. HOODIES, CAPS)" />
+            <button class="b alt sm" id="catAddBtn" type="button">Add category</button>
+          </div>
+          <div class="ok" id="catOk"></div>
+          <div class="msg" id="catErr"></div>
+        </div>
       </div>
 
       <div id="pForm" class="card hide">
         <h3 id="pFormTitle">Add product</h3>
         <div class="grid">
           <div><label>Name</label><input id="pTitle" /></div>
-          <div><label>Category</label><input id="pCat" list="cats" placeholder="HOODIES" /><datalist id="cats"></datalist></div>
+          <div>
+            <label>Category</label>
+            <select id="pCatSelect"></select>
+            <input id="pCat" list="cats" placeholder="Or type new category e.g. HOODIES" style="margin-top: 6px;" />
+            <datalist id="cats"></datalist>
+          </div>
           <div><label>Price (EGP)</label><input id="pPrice" type="number" min="0" /></div>
           <div><label>Sizes (comma separated)</label><input id="pSizes" placeholder="S, M, L, XL" /></div>
         </div>
@@ -158,18 +176,6 @@
     </section>
 
     <section id="t-settings" class="hide">
-      <div class="card">
-        <h3>Categories / الأقسام</h3>
-        <p style="color: #666; margin-top: 0;">Add or remove store categories synced with Supabase settings.</p>
-        <div id="catChips" class="cat-chips"></div>
-        <div class="crow">
-          <input id="catNewInput" placeholder="e.g. HOODIES, JACKETS, CAPS" />
-          <button class="b alt" id="catAddBtn" type="button">Add Category</button>
-        </div>
-        <div class="ok" id="catOk"></div>
-        <div class="msg" id="catErr"></div>
-      </div>
-
       <div class="card">
         <h3>Hero Banner Image</h3>
         <p style="color: #666; margin-top: 0;">Choose a path/URL or upload an image to Supabase Storage for the main hero banner.</p>
@@ -302,9 +308,21 @@ function getPriceCellHTML(p) {
   return `${EGP(p.price)} <s style="color:#888">${EGP(p.oldPrice)}</s><span class="offer-badge-adm">OFFER</span>`;
 }
 
-function prodTable() {
+function syncCategoryControls(selectedCat = "") {
   const allCats = [...new Set([...categories, ...products.map((p) => p.category).filter(Boolean)])];
   $("cats").innerHTML = allCats.map((c) => `<option value="${esc(c)}">`).join("");
+
+  const sel = $("pCatSelect");
+  if (sel) {
+    const normalized = String(selectedCat || "").trim().toUpperCase();
+    sel.innerHTML =
+      `<option value="">-- Choose category --</option>` +
+      allCats.map((c) => `<option value="${esc(c)}" ${c === normalized ? "selected" : ""}>${esc(c)}</option>`).join("");
+  }
+}
+
+function prodTable() {
+  drawCategories();
   $("pTable").innerHTML =
     "<tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Sizes</th><th>Colors</th><th></th></tr>" +
     products.map((p) =>
@@ -407,14 +425,25 @@ function updateHeroPreview() {
 
 function drawCategories() {
   const wrap = $("catChips");
-  if (!wrap) return;
-  wrap.innerHTML = categories.map((cat, idx) =>
-    `<span class="cat-chip">${esc(cat)}<button type="button" data-rm-cat="${idx}" title="Remove category">×</button></span>`
-  ).join("");
-
-  const allCats = [...new Set([...categories, ...products.map((p) => p.category).filter(Boolean)])];
-  $("cats").innerHTML = allCats.map((c) => `<option value="${esc(c)}">`).join("");
+  if (wrap) {
+    wrap.innerHTML = categories.map((cat, idx) =>
+      `<span class="cat-chip">${esc(cat)}<button type="button" data-rm-cat="${idx}" title="Remove category">×</button></span>`
+    ).join("");
+  }
+  syncCategoryControls($("pCat") ? $("pCat").value : "");
 }
+
+$("pCatSelect")?.addEventListener("change", (e) => {
+  if (e.target.value) {
+    $("pCat").value = e.target.value;
+  }
+});
+
+$("pCat")?.addEventListener("input", () => {
+  const val = $("pCat").value.trim().toUpperCase();
+  const sel = $("pCatSelect");
+  if (sel) sel.value = categories.includes(val) ? val : "";
+});
 
 function loadSettingsUI() {
   const st = STARK_DB.getSettings();
@@ -529,6 +558,7 @@ function editP(id) {
   $("pFormTitle").textContent = id ? "Edit product" : "Add product";
   $("pTitle").value = p.title || "";
   $("pCat").value = p.category || "";
+  syncCategoryControls(p.category || "");
   $("pPrice").value = hasOffer ? Number(p.oldPrice) : (p.price || "");
   $("pOfferActive").checked = hasOffer;
   $("pOfferPrice").value = hasOffer ? Number(p.price) : "";
@@ -661,7 +691,9 @@ $("pSave").onclick = async () => {
     syncInventoryFromDOM();
 
     const title = $("pTitle").value.trim();
-    const cat = $("pCat").value.trim().toUpperCase();
+    const typedCat = $("pCat").value.trim().toUpperCase();
+    const selectedCat = ($("pCatSelect")?.value || "").trim().toUpperCase();
+    const cat = typedCat || selectedCat;
     const basePrice = Number($("pPrice").value);
     const offerActive = Boolean($("pOfferActive").checked);
     const offerPrice = Number($("pOfferPrice").value);
@@ -687,6 +719,11 @@ $("pSave").onclick = async () => {
     if (!cs.length || cs.some((c) => !c.name || !c.name.trim() || !c.img)) {
       er.textContent = "Every color needs a name and a photo URL or uploaded file.";
       return;
+    }
+
+    if (!categories.includes(cat)) {
+      await STARK_DB.saveCategories([...categories, cat]);
+      categories = STARK_DB.getCategories();
     }
 
     const finalPrice = offerActive ? offerPrice : basePrice;
@@ -802,7 +839,7 @@ $("saveAllSettings").onclick = async () => {
       discounts
     };
     await STARK_DB.saveSettings(settings);
-    setOk.textContent = "All settings and categories saved to Supabase.";
+    setOk.textContent = "All settings saved to Supabase.";
   } catch (x) {
     setErr.textContent = x.message;
   }
