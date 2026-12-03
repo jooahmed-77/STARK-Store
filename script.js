@@ -110,9 +110,7 @@ drawer?.addEventListener("click", (e) => {
   if (e.target === drawer) closeDrawer();
 });
 $$(".drawer-link").forEach((link) => {
-  if (!link.classList.contains("admin-gate")) {
-    link.addEventListener("click", closeDrawer);
-  }
+  link.addEventListener("click", closeDrawer);
 });
 
 /* ---------- Intro Video (Works even in Low Power Mode) ---------- */
@@ -306,11 +304,42 @@ adminAuthForm?.addEventListener("submit", (e) => {
   }
 });
 
-/* ---------- Search Bar ---------- */
+/* ---------- Search & Categories ---------- */
 let products = [];
+let activeCategory = "ALL";
 let searchQuery = "";
 const searchBar = $("#searchBar");
 const searchInput = $("#searchInput");
+
+function getAvailableCategories() {
+  const dbCats = window.STARK_DB?.getCategories ? window.STARK_DB.getCategories() : [];
+  const prodCats = products
+    .map((p) => String(p.category || p.tag || "").trim().toUpperCase())
+    .filter(Boolean);
+  return [...new Set([...dbCats, ...prodCats])];
+}
+
+function renderCategoriesBar() {
+  const bar = $("#categoryBar");
+  if (!bar) return;
+  const cats = getAvailableCategories();
+  const list = ["ALL", ...cats];
+  bar.innerHTML = list
+    .map((cat) => {
+      const isActive = activeCategory === cat;
+      const label = cat === "ALL" ? "All" : cat;
+      return `<button type="button" class="cat-pill ${isActive ? "on" : ""}" data-cat="${cat}">${label}</button>`;
+    })
+    .join("");
+
+  $$(".cat-pill", bar).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeCategory = btn.dataset.cat || "ALL";
+      renderCategoriesBar();
+      renderProducts();
+    });
+  });
+}
 
 $("#searchToggleBtn")?.addEventListener("click", () => {
   searchBar?.classList.toggle("open");
@@ -331,8 +360,10 @@ $("#clearSearchBtn")?.addEventListener("click", () => {
 });
 
 $("#viewAllBtn")?.addEventListener("click", () => {
+  activeCategory = "ALL";
   searchQuery = "";
   if (searchInput) searchInput.value = "";
+  renderCategoriesBar();
   renderProducts();
   $("#trending")?.scrollIntoView({ behavior: "smooth" });
 });
@@ -775,11 +806,14 @@ function renderProducts() {
   const grid = $("#productGrid");
   if (!grid) return;
 
-  const filtered = searchQuery
-    ? products.filter((p) =>
-        [p.title || p.name || "", p.category || "", p.tag || ""].join(" ").toLowerCase().includes(searchQuery)
-      )
-    : products;
+  const filtered = products.filter((p) => {
+    const pCat = String(p.category || p.tag || "").trim().toUpperCase();
+    const matchesCat = activeCategory === "ALL" || pCat === activeCategory;
+    const matchesSearch =
+      !searchQuery ||
+      [p.title || p.name || "", p.category || "", p.tag || ""].join(" ").toLowerCase().includes(searchQuery);
+    return matchesCat && matchesSearch;
+  });
 
   if (!filtered.length) {
     grid.innerHTML = '<p class="empty">No matching products found.</p>';
@@ -831,10 +865,12 @@ $("#nlForm")?.addEventListener("submit", (e) => {
 /* ---------- Boot ---------- */
 (async () => {
   updateCartBadge();
+  renderCategoriesBar();
   if (window.STARK_DB) {
     await window.STARK_DB.init([]);
     products = window.STARK_DB.getProducts();
   }
   showSlide(slideIndex);
+  renderCategoriesBar();
   renderProducts();
 })();
