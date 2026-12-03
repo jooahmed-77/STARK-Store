@@ -153,7 +153,7 @@ svg {
   position: sticky;
   top: 0;
   z-index: 40;
-  height: 64px;
+  height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -206,6 +206,39 @@ svg {
 .logo.big {
   display: inline-flex;
   font-size: 40px;
+}
+
+.logo.brand-hero-word {
+  font-family: var(--font);
+  font-style: normal;
+  font-weight: 900;
+  font-size: 31px;
+  line-height: 0.92;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transform: none;
+  padding: 6px 12px;
+  border-top: 2.5px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  white-space: nowrap;
+}
+
+.logo.big.brand-hero-word {
+  font-size: 38px;
+  letter-spacing: 0.18em;
+  padding: 8px 14px;
+  border-top-width: 3px;
+  border-bottom-width: 3.5px;
+}
+
+.pdp-header .logo,
+.header .logo.brand-hero-word {
+  margin: 0 auto;
+}
+
+.pdp-header img[src*="logo"],
+.header img[src*="logo"] {
+  display: none !important;
 }
 
 .brand-logo-img {
@@ -1314,6 +1347,18 @@ svg {
 
   .nav {
     display: flex;
+  }
+
+  .logo.brand-hero-word {
+    font-size: 38px;
+    letter-spacing: 0.2em;
+    padding: 6px 16px;
+  }
+
+  .logo.big.brand-hero-word {
+    font-size: 48px;
+    letter-spacing: 0.22em;
+    padding: 8px 18px;
   }
 
   .hero {
