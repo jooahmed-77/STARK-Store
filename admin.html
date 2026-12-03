@@ -31,6 +31,9 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
     .grid label { display: block; font-size: 11px; color: #666666; text-transform: uppercase; margin-bottom: 3px; }
     .grid input, .grid select { width: 100%; }
+    .offer-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 10px; }
+    .offer-toggle-lbl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .offer-badge-adm { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; margin-left: 6px; }
     .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #eeeeee; }
     .s-new { background: #fef3c7; }
     .s-confirmed { background: #dbeafe; }
@@ -45,9 +48,6 @@
     .stock-input { width: 72px; text-align: center; padding: 6px 8px; }
     .ord { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #ffffff; }
     .ord-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .cat-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    .cat-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid #cccccc; border-radius: 999px; background: #fafaf8; font-weight: 700; font-size: 12px; }
-    .cat-chip button { background: transparent; border: 0; color: #b91c1c; font-weight: 800; cursor: pointer; padding: 0 2px; font-size: 15px; line-height: 1; }
     .hide { display: none; }
     .msg { color: #b91c1c; font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 10px; }
     .ok { color: #15803d; font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 8px; }
@@ -91,20 +91,6 @@
     <section id="t-products">
       <div class="card">
         <div class="crow">
-          <b>Categories</b>
-          <span style="color: #666; font-size: 12px;">(shown in store filter bar &amp; product category dropdown)</span>
-        </div>
-        <div class="crow" style="margin-top: 6px;">
-          <input id="newCatInput" placeholder="New category (e.g. CAPS, JACKETS)" style="max-width: 260px;" />
-          <button class="b" id="addCatBtn" type="button">+ Add category</button>
-        </div>
-        <div class="ok" id="catOk"></div>
-        <div class="msg" id="catErr"></div>
-        <div class="cat-chips" id="catList"></div>
-      </div>
-
-      <div class="card">
-        <div class="crow">
           <b>Products</b>
           <button class="b" id="newProd" type="button">+ Add product</button>
         </div>
@@ -121,6 +107,22 @@
           <div><label>Price (EGP)</label><input id="pPrice" type="number" min="0" /></div>
           <div><label>Sizes (comma separated)</label><input id="pSizes" placeholder="S, M, L, XL" /></div>
         </div>
+
+        <div class="offer-box">
+          <div class="crow" style="margin: 0 0 8px;">
+            <label class="offer-toggle-lbl">
+              <input type="checkbox" id="pOfferActive" />
+              <span>Offer Active (تفعيل العرض / الخصم)</span>
+            </label>
+          </div>
+          <div class="grid">
+            <div>
+              <label>Offer Price (EGP — سعر العرض بعد الخصم)</label>
+              <input id="pOfferPrice" type="number" min="0" placeholder="e.g. 450" />
+            </div>
+          </div>
+        </div>
+
         <label style="font-size: 11px; color: #666; text-transform: uppercase; display: block; margin-top: 10px;">Description</label>
         <textarea id="pDesc" rows="3"></textarea>
 
@@ -211,14 +213,13 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EGP = (n) => Number(n || 0).toLocaleString() + " EGP";
 
-let products = [], orders = [], users = [], categories = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {};
+let products = [], orders = [], users = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {};
 
 async function refresh() {
   const d = await STARK_DB.getAdminData();
   products = d.products || [];
   orders = d.orders || [];
   users = d.users || [];
-  categories = d.categories || STARK_DB.getCategories();
   $("pSyncErr").textContent = d.lastError ? ("Supabase notice: " + d.lastError) : "";
   render();
 }
@@ -226,81 +227,10 @@ async function refresh() {
 function render() {
   dash();
   ordersView();
-  categoriesView();
   prodTable();
   customers();
   loadSettingsUI();
 }
-
-function getAllCategories() {
-  const fromProds = products.map((p) => String(p.category || "").trim().toUpperCase()).filter(Boolean);
-  return [...new Set([...categories, ...fromProds])];
-}
-
-function categoriesView() {
-  const listEl = $("catList");
-  if (!listEl) return;
-  listEl.innerHTML = categories.map((cat) => `
-    <span class="cat-chip">
-      <span>${esc(cat)}</span>
-      <button type="button" class="rm-cat" data-cat="${esc(cat)}" title="Remove category">×</button>
-    </span>
-  `).join("");
-
-  $("cats").innerHTML = getAllCategories().map((c) => `<option value="${esc(c)}">`).join("");
-}
-
-$("addCatBtn").onclick = async () => {
-  $("catErr").textContent = "";
-  $("catOk").textContent = "";
-  const raw = ($("newCatInput").value || "").trim().toUpperCase();
-  if (!raw) {
-    $("catErr").textContent = "Enter a category name first.";
-    return;
-  }
-  if (categories.includes(raw)) {
-    $("catErr").textContent = "This category already exists.";
-    return;
-  }
-  try {
-    const next = [...categories, raw];
-    await STARK_DB.saveCategories(next);
-    categories = next;
-    $("newCatInput").value = "";
-    categoriesView();
-    $("catOk").textContent = `Category "${raw}" added.`;
-  } catch (err) {
-    $("catErr").textContent = err && err.message ? err.message : "Failed to save category.";
-  }
-};
-
-$("newCatInput").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    $("addCatBtn").click();
-  }
-});
-
-$("catList").addEventListener("click", async (e) => {
-  const btn = e.target.closest(".rm-cat");
-  if (!btn) return;
-  const targetCat = btn.dataset.cat;
-  if (!targetCat) return;
-  if (categories.length <= 1) {
-    $("catErr").textContent = "Keep at least one category.";
-    return;
-  }
-  try {
-    const next = categories.filter((c) => c !== targetCat);
-    await STARK_DB.saveCategories(next);
-    categories = next;
-    categoriesView();
-    $("catOk").textContent = `Category "${targetCat}" removed.`;
-    $("catErr").textContent = "";
-  } catch (err) {
-    $("catErr").textContent = err && err.message ? err.message : "Failed to remove category.";
-  }
-});
 
 function dash() {
   const live = orders.filter((x) => x.status !== "cancelled");
@@ -348,12 +278,18 @@ function ordersView() {
     </div>`).join("") || '<div class="card">No orders.</div>';
 }
 
+function getPriceCellHTML(p) {
+  const hasOffer = Boolean(p.oldPrice && Number(p.oldPrice) > Number(p.price));
+  if (!hasOffer) return EGP(p.price);
+  return `${EGP(p.price)} <s style="color:#888">${EGP(p.oldPrice)}</s><span class="offer-badge-adm">OFFER</span>`;
+}
+
 function prodTable() {
-  $("cats").innerHTML = getAllCategories().map((c) => `<option value="${esc(c)}">`).join("");
+  $("cats").innerHTML = [...new Set(products.map((p) => p.category))].map((c) => `<option value="${esc(c)}">`).join("");
   $("pTable").innerHTML =
     "<tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Sizes</th><th>Colors</th><th></th></tr>" +
     products.map((p) =>
-      `<tr><td><img class="thumb" src="${esc(p.image)}" onerror="this.style.visibility='hidden'"></td><td>${esc(p.title)}</td><td>${esc(p.category)}</td><td>${EGP(p.price)}</td><td>${esc((p.sizes || []).join(", "))}</td><td>${(p.colors || []).length}</td><td class="crow"><button class="b alt" data-e="${esc(p.id)}">Edit</button><button class="b red" data-d="${esc(p.id)}">Delete</button></td></tr>`
+      `<tr><td><img class="thumb" src="${esc(p.image)}" onerror="this.style.visibility='hidden'"></td><td>${esc(p.title)}</td><td>${esc(p.category)}</td><td>${getPriceCellHTML(p)}</td><td>${esc((p.sizes || []).join(", "))}</td><td>${(p.colors || []).length}</td><td class="crow"><button class="b alt" data-e="${esc(p.id)}">Edit</button><button class="b red" data-d="${esc(p.id)}">Delete</button></td></tr>`
     ).join("");
 }
 
@@ -497,17 +433,22 @@ function editP(id) {
   $("pOk").textContent = "";
   const p = products.find((x) => x.id === id) || {
     title: "",
-    category: categories[0] || "HOODIES",
+    category: "",
     price: "",
+    oldPrice: "",
     description: "",
     sizes: ["S", "M", "L", "XL"],
     colors: [{ name: "", hex: "#111111", img: "" }],
     inventory: {}
   };
+  const hasOffer = Boolean(p.oldPrice && Number(p.oldPrice) > Number(p.price) && Number(p.price) > 0);
+
   $("pFormTitle").textContent = id ? "Edit product" : "Add product";
   $("pTitle").value = p.title || "";
   $("pCat").value = p.category || "";
-  $("pPrice").value = p.price || "";
+  $("pPrice").value = hasOffer ? Number(p.oldPrice) : (p.price || "");
+  $("pOfferActive").checked = hasOffer;
+  $("pOfferPrice").value = hasOffer ? Number(p.price) : "";
   $("pDesc").value = p.description || "";
   $("pSizes").value = (p.sizes || []).join(", ");
   currentInv = { ...(p.inventory || {}) };
@@ -638,7 +579,9 @@ $("pSave").onclick = async () => {
 
     const title = $("pTitle").value.trim();
     const cat = $("pCat").value.trim().toUpperCase();
-    const price = Number($("pPrice").value);
+    const basePrice = Number($("pPrice").value);
+    const offerActive = Boolean($("pOfferActive").checked);
+    const offerPrice = Number($("pOfferPrice").value);
     const sizes = getParsedSizes();
     const cs = colors.filter((c) => (c.name && c.name.trim()) || c.img);
 
@@ -646,8 +589,12 @@ $("pSave").onclick = async () => {
       er.textContent = "Name and category are required.";
       return;
     }
-    if (!(price > 0)) {
+    if (!(basePrice > 0)) {
       er.textContent = "Enter a valid price greater than 0.";
+      return;
+    }
+    if (offerActive && (!(offerPrice > 0) || offerPrice >= basePrice)) {
+      er.textContent = "Offer price must be greater than 0 and lower than the original price.";
       return;
     }
     if (!sizes.length) {
@@ -658,6 +605,9 @@ $("pSave").onclick = async () => {
       er.textContent = "Every color needs a name and a photo URL or uploaded file.";
       return;
     }
+
+    const finalPrice = offerActive ? offerPrice : basePrice;
+    const finalOldPrice = offerActive ? basePrice : undefined;
 
     const uploadedColors = [];
     for (const c of cs) {
@@ -677,7 +627,9 @@ $("pSave").onclick = async () => {
       title,
       category: cat,
       tag: cat,
-      price,
+      price: finalPrice,
+      oldPrice: finalOldPrice,
+      offerActive,
       description: $("pDesc").value.trim(),
       sizes,
       image: uploadedColors[0].img,
@@ -685,12 +637,6 @@ $("pSave").onclick = async () => {
       colors: uploadedColors,
       inventory: { ...currentInv }
     };
-
-    if (!categories.includes(cat)) {
-      const nextCats = [...categories, cat];
-      await STARK_DB.saveCategories(nextCats);
-      categories = nextCats;
-    }
 
     const list = editingId ? products.map((x) => (x.id === editingId ? p : x)) : [...products, p];
     await STARK_DB.saveProducts(list);
@@ -754,7 +700,6 @@ $("saveAllSettings").onclick = async () => {
     });
     const settings = {
       heroImage,
-      categories,
       payments,
       shipping: {
         defaultFee: Number($("shipDefault").value),
