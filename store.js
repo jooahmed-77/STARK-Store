@@ -7,6 +7,8 @@ window.STARK_DB = (() => {
   const SUPABASE_URL = String(RAW_SUPABASE_URL || "").trim().replace(/\/+$/, "");
   const ANON_KEY = String(SUPABASE_ANON_KEY || "").trim();
 
+  const DEFAULT_CATEGORIES = ["HOODIES", "WATCHES", "PERFUMES"];
+
   const LOCAL_KEYS = {
     products: "stark_products_v1",
     orders: "stark_orders_v1",
@@ -16,6 +18,7 @@ window.STARK_DB = (() => {
 
   const DEFAULT_SETTINGS = {
     heroImage: "",
+    categories: [...DEFAULT_CATEGORIES],
     payments: [
       { id: "cod", label: "Cash on Delivery (COD)", enabled: true },
       { id: "card", label: "Credit / Debit Card", enabled: false },
@@ -46,6 +49,18 @@ window.STARK_DB = (() => {
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
+  }
+
+  function normalizeCategories(rawCats) {
+    const list = Array.isArray(rawCats) ? rawCats : [];
+    const cleaned = [];
+    for (const item of list) {
+      const val = String(item || "").trim().toUpperCase();
+      if (val && !cleaned.includes(val)) {
+        cleaned.push(val);
+      }
+    }
+    return cleaned.length ? cleaned : [...DEFAULT_CATEGORIES];
   }
 
   function isConfigured() {
@@ -164,8 +179,10 @@ window.STARK_DB = (() => {
 
   function normalizeSettings(raw) {
     const s = raw || {};
+    const rawCats = s.categories ?? s.shipping?.categories;
     return {
       heroImage: String(s.hero_image ?? s.heroImage ?? ""),
+      categories: normalizeCategories(rawCats),
       payments: Array.isArray(s.payments) && s.payments.length ? s.payments : clone(DEFAULT_SETTINGS.payments),
       shipping: {
         defaultFee: Number(s.shipping?.defaultFee ?? DEFAULT_SETTINGS.shipping.defaultFee),
@@ -204,7 +221,14 @@ window.STARK_DB = (() => {
       writeLocal(LOCAL_KEYS.orders, state.orders);
 
       if (Array.isArray(dbSettings) && dbSettings[0]) {
-        state.settings = normalizeSettings(dbSettings[0]);
+        const localSavedCats = readLocal(LOCAL_KEYS.settings, DEFAULT_SETTINGS)?.categories;
+        const mergedRaw = {
+          ...dbSettings[0],
+          categories: Array.isArray(dbSettings[0].categories) && dbSettings[0].categories.length
+            ? dbSettings[0].categories
+            : (Array.isArray(localSavedCats) && localSavedCats.length ? localSavedCats : DEFAULT_CATEGORIES)
+        };
+        state.settings = normalizeSettings(mergedRaw);
         writeLocal(LOCAL_KEYS.settings, state.settings);
       }
     } catch (err) {
@@ -245,6 +269,18 @@ window.STARK_DB = (() => {
     return true;
   }
 
+  function getCategories() {
+    return normalizeCategories(state.settings?.categories);
+  }
+
+  async function saveCategories(nextCats) {
+    const cleanCats = normalizeCategories(nextCats);
+    return saveSettings({
+      ...state.settings,
+      categories: cleanCats
+    });
+  }
+
   function getSettings() {
     return state.settings;
   }
@@ -260,20 +296,29 @@ window.STARK_DB = (() => {
 
     if (!isConfigured()) return true;
 
-    await restRequest("/settings?on_conflict=id", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-      body: JSON.stringify([
-        {
-          id: "main",
-          hero_image: merged.heroImage || "",
-          payments: merged.payments,
-          shipping: merged.shipping,
-          discounts: merged.discounts,
-          updated_at: new Date().toISOString()
-        }
-      ])
-    });
+    const basePayload = {
+      id: "main",
+      hero_image: merged.heroImage || "",
+      payments: merged.payments,
+      shipping: merged.shipping,
+      discounts: merged.discounts,
+      updated_at: new Date().toISOString()
+    };
+
+    try {
+      await restRequest("/settings?on_conflict=id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify([{ ...basePayload, categories: merged.categories }])
+      });
+    } catch {
+      // Fallback if the settings table does not have a dedicated "categories" column yet
+      await restRequest("/settings?on_conflict=id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify([basePayload])
+      });
+    }
     return true;
   }
 
@@ -336,6 +381,7 @@ window.STARK_DB = (() => {
       orders: state.orders,
       users: state.users,
       settings: state.settings,
+      categories: getCategories(),
       lastError: state.lastError
     };
   }
@@ -396,7 +442,6 @@ window.STARK_DB = (() => {
       items: itemsList
     };
 
-    // تجنب التكرار لو نفس رقم الأوردر متسجل بالفعل في الكاش المحلي
     const filteredExisting = state.orders.filter((o) => o.code !== order.code);
     state.orders = [order, ...filteredExisting];
     writeLocal(LOCAL_KEYS.orders, state.orders);
@@ -472,6 +517,8 @@ window.STARK_DB = (() => {
     uploadImage,
     getProducts,
     saveProducts,
+    getCategories,
+    saveCategories,
     getSettings,
     saveSettings,
     getAdminData,
