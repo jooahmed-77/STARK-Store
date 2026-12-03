@@ -1,22 +1,24 @@
 /* ===== DEFAULT CONTENT FALLBACK ===== */
+const FIXED_HERO_TITLE = "WELCOME TO STARKE";
+
 const HERO_SLIDES = [
   {
     eyebrow: "STREETWEAR BY STARK",
-    title: "MORE THAN<br>CLOTHES.",
+    title: FIXED_HERO_TITLE,
     sub: "It's a lifestyle.",
     image: "",
     bg: "linear-gradient(135deg,#181818,#382222)"
   },
   {
     eyebrow: "NEW DROP",
-    title: "BUILT FOR<br>THE CITY.",
+    title: FIXED_HERO_TITLE,
     sub: "Heavyweight. Oversized.",
     image: "",
     bg: "linear-gradient(135deg,#111111,#1e2a3a)"
   },
   {
     eyebrow: "LIMITED RUN",
-    title: "WEAR YOUR<br>STORY.",
+    title: FIXED_HERO_TITLE,
     sub: "Small batches only.",
     image: "",
     bg: "linear-gradient(135deg,#161616,#2c2c22)"
@@ -439,7 +441,7 @@ function showSlide(n) {
   const cur = $("#cur");
 
   if (eyebrow) eyebrow.textContent = slide.eyebrow;
-  if (title) title.innerHTML = slide.title;
+  if (title) title.innerHTML = FIXED_HERO_TITLE;
   if (sub) sub.textContent = slide.sub;
   if (cur) cur.textContent = pad(slideIndex + 1);
 }
