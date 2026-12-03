@@ -46,16 +46,13 @@
 
     <nav class="nav nav-right" aria-label="Secondary navigation">
       <a href="#collection">About</a>
-      <a href="admin.html" class="admin-gate">Admin</a>
+      <a href="#newsletter">Contact</a>
     </nav>
 
     <div class="header-icons">
       <button class="icon-btn" id="searchToggleBtn" type="button" aria-label="Search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       </button>
-      <a class="icon-btn admin-gate" href="admin.html" aria-label="Admin Dashboard">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-      </a>
       <button class="icon-btn cart" id="cartBtn" type="button" aria-label="Bag">
         <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>
         <b id="cartCount">0</b>
@@ -81,7 +78,6 @@
       <a href="#trending" class="drawer-link">Trending Now</a>
       <a href="#collection" class="drawer-link">Fall / Winter Collection</a>
       <a href="#newsletter" class="drawer-link">Newsletter</a>
-      <a href="admin.html" class="drawer-link admin-gate">Admin Dashboard</a>
     </div>
   </aside>
 
@@ -118,6 +114,7 @@
       </div>
       <button type="button" class="view-all" id="viewAllBtn">View All →</button>
     </div>
+    <div class="category-bar" id="categoryBar" aria-label="Product categories"></div>
     <div class="grid" id="productGrid"></div>
   </section>
 
@@ -193,7 +190,6 @@
       <div class="f-col">
         <h4>About</h4>
         <a href="#collection">Our Story</a>
-        <a href="admin.html" class="admin-gate">Admin Demo</a>
         <a href="#newsletter">Careers</a>
         <a href="#collection">Terms &amp; Conditions</a>
       </div>
