@@ -586,6 +586,43 @@ svg {
   cursor: pointer;
 }
 
+/* Sold Out ribbon & image blur */
+.is-sold-out .slide img,
+.is-sold-out .slide video,
+.thumb.is-sold-out > img,
+.pdp-gallery.is-sold-out img {
+  filter: blur(2px) brightness(0.74);
+  transform: scale(1.03);
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.sold-out-ribbon {
+  position: absolute;
+  top: 13px;
+  left: -34px;
+  z-index: 6;
+  width: 134px;
+  text-align: center;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 5px 0;
+  transform: rotate(-38deg);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  text-transform: uppercase;
+}
+
+.pdp-gallery .sold-out-ribbon {
+  top: 18px;
+  left: -38px;
+  width: 156px;
+  font-size: 12px;
+  padding: 6px 0;
+}
+
 .card-offer-badge {
   position: absolute;
   top: 8px;
@@ -1312,6 +1349,35 @@ svg {
   height: 46px;
   width: 100%;
   font-size: 15px;
+}
+
+/* Amazon-style Offer Description box under BUY NOW */
+.offer-desc-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #fed7aa;
+  background: #fff7ed;
+  color: #111111;
+}
+
+.offer-desc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #c2410c;
+  margin-bottom: 4px;
+}
+
+.offer-desc-text {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #1f2937;
 }
 
 .related-sec {
