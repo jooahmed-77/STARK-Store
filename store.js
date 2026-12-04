@@ -128,6 +128,7 @@ window.STARK_DB = (() => {
         : undefined;
     const priceVal = Number(row.price || 0);
     const hasOffer = Boolean(oldVal && oldVal > priceVal && priceVal > 0);
+    const offerDesc = String(row.offer_description ?? row.offerDescription ?? "").trim();
 
     return {
       id: String(row.id),
@@ -137,6 +138,7 @@ window.STARK_DB = (() => {
       price: priceVal,
       oldPrice: hasOffer ? oldVal : undefined,
       offerActive: hasOffer,
+      offerDescription: offerDesc,
       description: String(row.description || ""),
       sizes: Array.isArray(row.sizes) ? row.sizes : ["S", "M", "L", "XL"],
       colors: Array.isArray(row.colors) ? row.colors : [],
@@ -146,7 +148,7 @@ window.STARK_DB = (() => {
     };
   }
 
-  function toDbProduct(p) {
+  function toDbProduct(p, includeOfferDesc = true) {
     const cleanColors = Array.isArray(p.colors) ? p.colors : [];
     const cleanImages = Array.isArray(p.images) && p.images.length
       ? p.images
@@ -155,7 +157,7 @@ window.STARK_DB = (() => {
     const priceNum = Number(p.price || 0);
     const oldNum = p.oldPrice !== undefined && p.oldPrice !== null && p.oldPrice !== "" ? Number(p.oldPrice) : null;
 
-    return {
+    const payload = {
       id: String(p.id || uid("p")),
       title: String(p.title || "").trim(),
       category: String(p.category || "").trim().toUpperCase(),
@@ -169,6 +171,12 @@ window.STARK_DB = (() => {
       image: mainImg,
       inventory: p.inventory && typeof p.inventory === "object" && !Array.isArray(p.inventory) ? p.inventory : {}
     };
+
+    if (includeOfferDesc) {
+      payload.offer_description = String(p.offerDescription ?? p.offer_description ?? "").trim();
+    }
+
+    return payload;
   }
 
   function fromDbOrder(row) {
@@ -210,7 +218,8 @@ window.STARK_DB = (() => {
 
   async function init(seedProducts = []) {
     state.lastError = "";
-    state.products = readLocal(LOCAL_KEYS.products, seedProducts || []);
+    const localProds = readLocal(LOCAL_KEYS.products, seedProducts || []);
+    state.products = localProds;
     state.orders = readLocal(LOCAL_KEYS.orders, []);
     state.users = readLocal(LOCAL_KEYS.users, []);
     state.settings = normalizeSettings(readLocal(LOCAL_KEYS.settings, DEFAULT_SETTINGS));
@@ -224,8 +233,18 @@ window.STARK_DB = (() => {
         restRequest("/settings?id=eq.main&select=*")
       ]);
 
-      state.products = Array.isArray(dbProds) ? dbProds.map(fromDbProduct) : [];
-      writeLocal(LOCAL_KEYS.products, state.products);
+      if (Array.isArray(dbProds)) {
+        const localById = new Map(localProds.map((lp) => [String(lp.id), lp]));
+        state.products = dbProds.map((row) => {
+          const mapped = fromDbProduct(row);
+          const localMatch = localById.get(String(mapped.id));
+          if (!mapped.offerDescription && localMatch?.offerDescription) {
+            mapped.offerDescription = String(localMatch.offerDescription).trim();
+          }
+          return mapped;
+        });
+        writeLocal(LOCAL_KEYS.products, state.products);
+      }
 
       state.orders = Array.isArray(dbOrders) ? dbOrders.map(fromDbOrder) : [];
       writeLocal(LOCAL_KEYS.orders, state.orders);
@@ -270,11 +289,19 @@ window.STARK_DB = (() => {
     }
 
     if (cleanList.length) {
-      await restRequest("/products?on_conflict=id", {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-        body: JSON.stringify(cleanList.map(toDbProduct))
-      });
+      try {
+        await restRequest("/products?on_conflict=id", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify(cleanList.map((p) => toDbProduct(p, true)))
+        });
+      } catch {
+        await restRequest("/products?on_conflict=id", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify(cleanList.map((p) => toDbProduct(p, false)))
+        });
+      }
     }
     return true;
   }
@@ -418,7 +445,7 @@ window.STARK_DB = (() => {
         {
           title: payload.title || payload.name || "Product",
           colorName: payload.colorName || "Default",
-          size: it.size || "ONE SIZE",
+          size: payload.size || "ONE SIZE",
           qty,
           price,
           img: payload.img || payload.image || ""
