@@ -10,7 +10,7 @@
     body { margin: 0; font: 14px/1.45 system-ui, Arial, sans-serif; background: #ffffff; color: #111111; }
     header { background: #111111; color: #ffffff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
     header b { font-size: 16px; }
-    nav { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; flex-width: 1; flex: 1; }
     nav button { background: #262626; color: #e5e5e5; border: 0; padding: 8px 13px; border-radius: 8px; cursor: pointer; font: inherit; }
     nav button.on { background: #ffffff; color: #111111; font-weight: 600; }
     main { max-width: 1150px; margin: 0 auto; padding: 16px; }
@@ -153,6 +153,10 @@
             <div>
               <label>Offer Price (EGP — سعر العرض بعد الخصم)</label>
               <input id="pOfferPrice" type="number" min="0" placeholder="e.g. 450" />
+            </div>
+            <div>
+              <label>Offer Description (وصف العرض — يظهر تحت BUY NOW)</label>
+              <input id="pOfferDesc" type="text" placeholder="e.g. Buy 2 & Get 1 Free / خد قطعتين والتالتة هدية" />
             </div>
           </div>
         </div>
@@ -674,6 +678,7 @@ function editP(id) {
     category: "",
     price: "",
     oldPrice: "",
+    offerDescription: "",
     description: "",
     sizes: ["S", "M", "L", "XL"],
     colors: [{ name: "", hex: "#111111", img: "" }],
@@ -689,6 +694,7 @@ function editP(id) {
   $("pPrice").value = hasOffer ? Number(p.oldPrice) : (p.price || "");
   $("pOfferActive").checked = hasOffer;
   $("pOfferPrice").value = hasOffer ? Number(p.price) : "";
+  $("pOfferDesc").value = p.offerDescription || "";
   $("pDesc").value = p.description || "";
   $("pSizes").value = (p.sizes || []).join(", ");
   currentInv = { ...(p.inventory || {}) };
@@ -826,6 +832,7 @@ $("pSave").onclick = async () => {
     const cat = typedCat || selectedCat;
     const offerActive = Boolean($("pOfferActive").checked);
     const offerPrice = Number($("pOfferPrice").value);
+    const offerDescription = ($("pOfferDesc")?.value || "").trim();
     const sizes = getParsedSizes();
     const cs = colors.filter((c) => (c.name && c.name.trim()) || c.img);
 
@@ -894,6 +901,7 @@ $("pSave").onclick = async () => {
       price: finalPrice,
       oldPrice: finalOldPrice,
       offerActive,
+      offerDescription,
       volumePricing: cleanedVolumes,
       description: $("pDesc").value.trim(),
       sizes,
