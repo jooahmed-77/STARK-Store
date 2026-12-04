@@ -81,6 +81,15 @@
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
     const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function isProductSoldOut(product) {
+      const inv = product?.inventory;
+      if (!inv || typeof inv !== "object") return false;
+      const entries = Object.values(inv);
+      if (!entries.length) return false;
+      return entries.every((qty) => Math.max(0, Number(qty ?? 0)) === 0);
+    }
 
     function getVolumeEntry(product, sizeOrVol) {
       const map = product?.volumePricing || {};
@@ -480,13 +489,17 @@
         product.image
       ].filter(Boolean))];
 
+      const soldOutAll = isProductSoldOut(product);
+      const offerDescText = String(product.offerDescription || "").trim();
+
       let activeColorIdx = 0;
       let activeSize = sizes[0];
       let activeImg = colors[0]?.img || galleryImages[0] || "";
 
       container.innerHTML = `
         <div class="pdp-main">
-          <div class="pdp-gallery">
+          <div class="pdp-gallery ${soldOutAll ? "is-sold-out" : ""}">
+            ${soldOutAll ? `<span class="sold-out-ribbon">SOLD OUT</span>` : ""}
             ${activeImg ? `<img id="pdpMainImg" src="${activeImg}" alt="${title}" style="width:100%;height:100%;object-fit:cover;display:block;">` : ""}
           </div>
           <div class="pdp-details">
@@ -514,6 +527,17 @@
               <button type="button" class="btn btn-outline" id="addToBagBtn">ADD TO BAG</button>
               <button type="button" class="btn btn-dark" id="buyNowBtn">BUY NOW</button>
             </div>
+
+            ${
+              offerDescText
+                ? `
+                  <div class="offer-desc-card">
+                    <div class="offer-desc-head">Special Offer</div>
+                    <div class="offer-desc-text">${esc(offerDescText)}</div>
+                  </div>
+                `
+                : ""
+            }
 
             <p class="pdp-desc">${product.description || ""}</p>
           </div>
@@ -622,11 +646,13 @@
           const relImg = relProd.image || relProd.colors?.[0]?.img || "";
           const relHref = `product.html?id=${encodeURIComponent(relProd.id || String(relIdx))}`;
           const pct = getOfferPct(relProd);
+          const relSoldOut = isProductSoldOut(relProd);
           const card = document.createElement("article");
           card.className = "card";
           card.innerHTML = `
-            <a class="thumb" href="${relHref}" style="display:block;">
-              ${pct > 0 ? `<span class="card-offer-badge">-${pct}%</span>` : ""}
+            <a class="thumb ${relSoldOut ? "is-sold-out" : ""}" href="${relHref}" style="display:block;">
+              ${relSoldOut ? `<span class="sold-out-ribbon">SOLD OUT</span>` : ""}
+              ${pct > 0 && !relSoldOut ? `<span class="card-offer-badge">-${pct}%</span>` : ""}
               ${relImg ? `<img src="${relImg}" alt="${relTitle}" style="width:100%;height:100%;object-fit:cover;display:block;">` : ""}
             </a>
             <h4><a href="${relHref}">${relTitle}</a></h4>
