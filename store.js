@@ -129,6 +129,12 @@ window.STARK_DB = (() => {
     const priceVal = Number(row.price || 0);
     const hasOffer = Boolean(oldVal && oldVal > priceVal && priceVal > 0);
     const offerDesc = String(row.offer_description ?? row.offerDescription ?? "").trim();
+    const volPricing =
+      row.volume_pricing && typeof row.volume_pricing === "object" && !Array.isArray(row.volume_pricing)
+        ? row.volume_pricing
+        : (row.volumePricing && typeof row.volumePricing === "object" && !Array.isArray(row.volumePricing)
+            ? row.volumePricing
+            : {});
 
     return {
       id: String(row.id),
@@ -139,6 +145,7 @@ window.STARK_DB = (() => {
       oldPrice: hasOffer ? oldVal : undefined,
       offerActive: hasOffer,
       offerDescription: offerDesc,
+      volumePricing: volPricing,
       description: String(row.description || ""),
       sizes: Array.isArray(row.sizes) ? row.sizes : ["S", "M", "L", "XL"],
       colors: Array.isArray(row.colors) ? row.colors : [],
@@ -148,7 +155,7 @@ window.STARK_DB = (() => {
     };
   }
 
-  function toDbProduct(p, includeOfferDesc = true) {
+  function toDbProduct(p, includeExtraCols = true) {
     const cleanColors = Array.isArray(p.colors) ? p.colors : [];
     const cleanImages = Array.isArray(p.images) && p.images.length
       ? p.images
@@ -172,8 +179,12 @@ window.STARK_DB = (() => {
       inventory: p.inventory && typeof p.inventory === "object" && !Array.isArray(p.inventory) ? p.inventory : {}
     };
 
-    if (includeOfferDesc) {
+    if (includeExtraCols) {
       payload.offer_description = String(p.offerDescription ?? p.offer_description ?? "").trim();
+      payload.volume_pricing =
+        p.volumePricing && typeof p.volumePricing === "object" && !Array.isArray(p.volumePricing)
+          ? p.volumePricing
+          : {};
     }
 
     return payload;
@@ -240,6 +251,11 @@ window.STARK_DB = (() => {
           const localMatch = localById.get(String(mapped.id));
           if (!mapped.offerDescription && localMatch?.offerDescription) {
             mapped.offerDescription = String(localMatch.offerDescription).trim();
+          }
+          const hasDbVol = mapped.volumePricing && Object.keys(mapped.volumePricing).length > 0;
+          const hasLocalVol = localMatch?.volumePricing && Object.keys(localMatch.volumePricing).length > 0;
+          if (!hasDbVol && hasLocalVol) {
+            mapped.volumePricing = clone(localMatch.volumePricing);
           }
           return mapped;
         });
