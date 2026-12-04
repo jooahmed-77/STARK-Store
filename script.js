@@ -28,7 +28,7 @@ const HERO_SLIDES = [
 const BANNER_IMAGE = "";
 const CART_KEY = "stark_bag_v1";
 const ORDERS_FALLBACK_KEY = "stark_orders_v1";
-const ADMIN_PASS = "Joo74123admin";
+const ADMIN_PASS = "mahmoud2000admin";
 const EGYPT_GOVERNORATES = [
   "Cairo",
   "Giza",
