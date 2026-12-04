@@ -65,6 +65,14 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
 
+function isProductSoldOut(product) {
+  const inv = product?.inventory;
+  if (!inv || typeof inv !== "object") return false;
+  const entries = Object.values(inv);
+  if (!entries.length) return false;
+  return entries.every((qty) => Math.max(0, Number(qty ?? 0)) === 0);
+}
+
 function getVolumeEntry(product, sizeOrVol) {
   const map = product?.volumePricing || {};
   const target = String(sizeOrVol || "").trim().toUpperCase();
@@ -493,10 +501,13 @@ function sliderHTML(product) {
   }
   const hasMultiple = slides.length > 1;
   const pct = getOfferDiscountPct(product);
+  const soldOut = isProductSoldOut(product);
+
   return `
-    <div class="slider">
+    <div class="slider ${soldOut ? "is-sold-out" : ""}">
       <div class="track">${slides.join("")}</div>
-      ${pct > 0 ? `<span class="card-offer-badge">-${pct}%</span>` : ""}
+      ${soldOut ? `<span class="sold-out-ribbon">SOLD OUT</span>` : ""}
+      ${pct > 0 && !soldOut ? `<span class="card-offer-badge">-${pct}%</span>` : ""}
       ${
         hasMultiple
           ? `
