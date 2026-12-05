@@ -413,13 +413,30 @@ $("#viewAllBtn")?.addEventListener("click", () => {
   $("#trending")?.scrollIntoView({ behavior: "smooth" });
 });
 
-/* ---------- Hero slider + Admin Hero Image ---------- */
+/* ---------- Hero slider (3 Slides + Custom Image & Text per Slide) ---------- */
 let slideIndex = 0;
 let heroTimer = null;
 
-function getCustomHeroImage() {
-  const settings = window.STARK_DB ? window.STARK_DB.getSettings() : {};
-  return String(settings?.heroImage || "").trim();
+function getSlideConfig(idx) {
+  const baseSlide = HERO_SLIDES[idx] || HERO_SLIDES[0];
+  const settings = window.STARK_DB?.getSettings ? window.STARK_DB.getSettings() : {};
+  const customSlides = Array.isArray(settings?.heroSlides) ? settings.heroSlides : [];
+  const customItem = customSlides[idx] || {};
+
+  let customImg = String(customItem.image || "").trim();
+  if (!customImg && idx === 0 && settings?.heroImage) {
+    customImg = String(settings.heroImage).trim();
+  }
+
+  const customText = String(customItem.text || "").trim();
+
+  return {
+    eyebrow: baseSlide.eyebrow,
+    title: FIXED_HERO_TITLE,
+    sub: customText || baseSlide.sub,
+    image: customImg || baseSlide.image,
+    bg: baseSlide.bg
+  };
 }
 
 const totEl = $("#tot");
@@ -428,10 +445,9 @@ if (totEl) totEl.textContent = pad(HERO_SLIDES.length);
 function showSlide(n) {
   if (!HERO_SLIDES.length) return;
   slideIndex = (n + HERO_SLIDES.length) % HERO_SLIDES.length;
-  const slide = HERO_SLIDES[slideIndex];
+  const slide = getSlideConfig(slideIndex);
   const bg = $("#heroBg");
-  const customHeroImg = getCustomHeroImage();
-  const activeImg = customHeroImg || slide.image;
+  const activeImg = slide.image;
 
   if (bg) {
     bg.style.opacity = 0;
