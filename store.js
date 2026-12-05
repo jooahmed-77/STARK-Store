@@ -85,6 +85,10 @@ window.STARK_DB = (() => {
     return slides;
   }
 
+  function hasAnySlideData(slides) {
+    return Array.isArray(slides) && slides.some((s) => Boolean((s?.image || "").trim() || (s?.text || "").trim()));
+  }
+
   function normalizeCategories(rawCats) {
     const list = Array.isArray(rawCats) ? rawCats : [];
     const cleaned = [];
@@ -310,9 +314,8 @@ window.STARK_DB = (() => {
         const localSavedCats = localSettings?.categories;
         const localSlides = normalizeHeroSlides(localSettings?.heroSlides, localSettings?.heroImage || "");
         const dbSlidesRaw = dbSettings[0].hero_slides ?? dbSettings[0].heroSlides;
-        const mergedSlides = Array.isArray(dbSlidesRaw) && dbSlidesRaw.length
-          ? normalizeHeroSlides(dbSlidesRaw, dbSettings[0].hero_image || "")
-          : localSlides;
+        const dbSlides = normalizeHeroSlides(dbSlidesRaw, dbSettings[0].hero_image || "");
+        const mergedSlides = hasAnySlideData(dbSlides) ? dbSlides : localSlides;
 
         const mergedRaw = {
           ...dbSettings[0],
