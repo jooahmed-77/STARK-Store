@@ -203,7 +203,7 @@
         <p style="color: #666; margin-top: 0;">Set up to 3 hero images and optional text under each image (leave text empty to keep default).</p>
 
         <div id="heroSlidesEditor">
-          <div class="hero-slide-card" data-sidx="0">
+          <div class="hero-slide-card">
             <div class="hero-slide-head">
               <b>Slide 1</b>
               <button class="b alt sm hero-clear-btn" data-sidx="0" type="button">Clear slide 1</button>
@@ -219,7 +219,7 @@
             <img id="heroPreview0" class="hero-preview" alt="Slide 1 preview" onerror="this.style.display='none'" />
           </div>
 
-          <div class="hero-slide-card" data-sidx="1">
+          <div class="hero-slide-card">
             <div class="hero-slide-head">
               <b>Slide 2</b>
               <button class="b alt sm hero-clear-btn" data-sidx="1" type="button">Clear slide 2</button>
@@ -235,7 +235,7 @@
             <img id="heroPreview1" class="hero-preview" alt="Slide 2 preview" onerror="this.style.display='none'" />
           </div>
 
-          <div class="hero-slide-card" data-sidx="2">
+          <div class="hero-slide-card">
             <div class="hero-slide-head">
               <b>Slide 3</b>
               <button class="b alt sm hero-clear-btn" data-sidx="2" type="button">Clear slide 3</button>
@@ -309,6 +309,14 @@ let heroSlides = [
   { image: "", text: "" },
   { image: "", text: "" }
 ];
+
+function getSlideIndexFromTarget(el) {
+  if (!el) return -1;
+  const raw = el.dataset?.sidx ?? el.closest("[data-sidx]")?.dataset?.sidx;
+  if (raw === undefined || raw === null || raw === "") return -1;
+  const idx = Number(raw);
+  return [0, 1, 2].includes(idx) ? idx : -1;
+}
 
 async function refresh() {
   const d = await STARK_DB.getAdminData();
@@ -619,6 +627,18 @@ function updateAllHeroSlidesUI() {
   }
 }
 
+function collectHeroSlidesFromDOM() {
+  return [0, 1, 2].map((i) => {
+    const urlVal = String($(`heroUrl${i}`)?.value ?? "").trim();
+    const txtVal = String($(`heroText${i}`)?.value ?? "").trim();
+    const existingImg = String(heroSlides[i]?.image || "").trim();
+    return {
+      image: urlVal || existingImg,
+      text: txtVal
+    };
+  });
+}
+
 function drawCategories() {
   const wrap = $("catChips");
   if (wrap) {
@@ -676,8 +696,8 @@ function loadSettingsUI() {
 }
 
 $("heroSlidesEditor")?.addEventListener("input", (e) => {
-  const idx = Number(e.target.dataset.sidx);
-  if (![0, 1, 2].includes(idx)) return;
+  const idx = getSlideIndexFromTarget(e.target);
+  if (idx === -1) return;
   if (e.target.id === `heroUrl${idx}`) {
     heroSlides[idx].image = e.target.value.trim();
     $("heroErr").textContent = "";
@@ -698,8 +718,8 @@ $("heroSlidesEditor")?.addEventListener("input", (e) => {
 
 $("heroSlidesEditor")?.addEventListener("change", (e) => {
   if (e.target.type !== "file" || !e.target.files?.[0]) return;
-  const idx = Number(e.target.dataset.sidx);
-  if (![0, 1, 2].includes(idx)) return;
+  const idx = getSlideIndexFromTarget(e.target);
+  if (idx === -1) return;
   const file = e.target.files[0];
   $("heroErr").textContent = `Uploading slide ${idx + 1} image to Supabase Storage...`;
   compressImage(file, 1400, 0.78, async (dataUrl) => {
@@ -717,8 +737,8 @@ $("heroSlidesEditor")?.addEventListener("change", (e) => {
 $("heroSlidesEditor")?.addEventListener("click", (e) => {
   const btn = e.target.closest(".hero-clear-btn");
   if (!btn) return;
-  const idx = Number(btn.dataset.sidx);
-  if (![0, 1, 2].includes(idx)) return;
+  const idx = getSlideIndexFromTarget(btn);
+  if (idx === -1) return;
   heroSlides[idx] = { image: "", text: "" };
   const fileInp = $(`heroFile${idx}`);
   if (fileInp) fileInp.value = "";
@@ -1069,10 +1089,7 @@ $("saveAllSettings").onclick = async () => {
   setOk.textContent = "";
   setErr.textContent = "";
   try {
-    const cleanSlides = [0, 1, 2].map((i) => ({
-      image: String($(`heroUrl${i}`)?.value ?? heroSlides[i]?.image ?? "").trim(),
-      text: String($(`heroText${i}`)?.value ?? heroSlides[i]?.text ?? "").trim()
-    }));
+    const cleanSlides = collectHeroSlidesFromDOM();
     heroSlides = cleanSlides;
     updateAllHeroSlidesUI();
 
