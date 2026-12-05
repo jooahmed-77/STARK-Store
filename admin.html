@@ -10,7 +10,7 @@
     body { margin: 0; font: 14px/1.45 system-ui, Arial, sans-serif; background: #ffffff; color: #111111; }
     header { background: #111111; color: #ffffff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
     header b { font-size: 16px; }
-    nav { display: flex; gap: 6px; flex-wrap: wrap; flex-width: 1; flex: 1; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
     nav button { background: #262626; color: #e5e5e5; border: 0; padding: 8px 13px; border-radius: 8px; cursor: pointer; font: inherit; }
     nav button.on { background: #ffffff; color: #111111; font-weight: 600; }
     main { max-width: 1150px; margin: 0 auto; padding: 16px; }
@@ -50,7 +50,12 @@
     .crow { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
     .crow img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #dddddd; background: #f4f4f2; }
     .thumb { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; background: #f4f4f2; }
-    .hero-preview { width: 100%; max-width: 420px; height: 150px; object-fit: cover; border-radius: 8px; border: 1px solid #dddddd; background: #f4f4f2; display: block; margin-top: 8px; }
+    .hero-slide-card { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-bottom: 10px; }
+    .hero-slide-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .hero-preview { width: 100%; max-width: 380px; height: 135px; object-fit: cover; border-radius: 8px; border: 1px solid #dddddd; background: #f4f4f2; display: none; margin-top: 8px; }
+    .hero-text-wrap { margin-top: 8px; }
+    .hero-text-wrap label { display: block; font-size: 11px; color: #666666; text-transform: uppercase; margin-bottom: 4px; }
+    .hero-text-wrap input { width: 100%; }
     .stock-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 12px; }
     .stock-input { width: 72px; text-align: center; padding: 6px 8px; }
     .ord { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #ffffff; }
@@ -194,15 +199,60 @@
 
     <section id="t-settings" class="hide">
       <div class="card">
-        <h3>Hero Banner Image</h3>
-        <p style="color: #666; margin-top: 0;">Choose a path/URL or upload an image to Supabase Storage for the main hero banner.</p>
-        <div class="crow">
-          <input id="heroImgUrl" placeholder="e.g. images/hero.jpg or https://..." style="flex: 1; min-width: 220px;" />
-          <input id="heroImgFile" type="file" accept="image/*" />
-          <button class="b alt" id="heroImgClear" type="button">Use default gradient</button>
+        <h3>Hero Banner Slides (3 Slides + Text)</h3>
+        <p style="color: #666; margin-top: 0;">Set up to 3 hero images and optional text under each image (leave text empty to keep default).</p>
+
+        <div id="heroSlidesEditor">
+          <div class="hero-slide-card" data-sidx="0">
+            <div class="hero-slide-head">
+              <b>Slide 1</b>
+              <button class="b alt sm hero-clear-btn" data-sidx="0" type="button">Clear slide 1</button>
+            </div>
+            <div class="crow" style="margin:4px 0;">
+              <input id="heroUrl0" data-sidx="0" placeholder="e.g. images/hero1.jpg or https://..." style="flex: 1; min-width: 220px;" />
+              <input id="heroFile0" data-sidx="0" type="file" accept="image/*" />
+            </div>
+            <div class="hero-text-wrap">
+              <label for="heroText0">Text on Slide 1 (الكلام اللي هيتكتب على الصورة الأولى)</label>
+              <input id="heroText0" data-sidx="0" type="text" placeholder="e.g. It's a lifestyle." />
+            </div>
+            <img id="heroPreview0" class="hero-preview" alt="Slide 1 preview" onerror="this.style.display='none'" />
+          </div>
+
+          <div class="hero-slide-card" data-sidx="1">
+            <div class="hero-slide-head">
+              <b>Slide 2</b>
+              <button class="b alt sm hero-clear-btn" data-sidx="1" type="button">Clear slide 2</button>
+            </div>
+            <div class="crow" style="margin:4px 0;">
+              <input id="heroUrl1" data-sidx="1" placeholder="e.g. images/hero2.jpg or https://..." style="flex: 1; min-width: 220px;" />
+              <input id="heroFile1" data-sidx="1" type="file" accept="image/*" />
+            </div>
+            <div class="hero-text-wrap">
+              <label for="heroText1">Text on Slide 2 (الكلام اللي هيتكتب على الصورة التانية)</label>
+              <input id="heroText1" data-sidx="1" type="text" placeholder="e.g. Heavyweight. Oversized." />
+            </div>
+            <img id="heroPreview1" class="hero-preview" alt="Slide 2 preview" onerror="this.style.display='none'" />
+          </div>
+
+          <div class="hero-slide-card" data-sidx="2">
+            <div class="hero-slide-head">
+              <b>Slide 3</b>
+              <button class="b alt sm hero-clear-btn" data-sidx="2" type="button">Clear slide 3</button>
+            </div>
+            <div class="crow" style="margin:4px 0;">
+              <input id="heroUrl2" data-sidx="2" placeholder="e.g. images/hero3.jpg or https://..." style="flex: 1; min-width: 220px;" />
+              <input id="heroFile2" data-sidx="2" type="file" accept="image/*" />
+            </div>
+            <div class="hero-text-wrap">
+              <label for="heroText2">Text on Slide 3 (الكلام اللي هيتكتب على الصورة التالتة)</label>
+              <input id="heroText2" data-sidx="2" type="text" placeholder="e.g. Small batches only." />
+            </div>
+            <img id="heroPreview2" class="hero-preview" alt="Slide 3 preview" onerror="this.style.display='none'" />
+          </div>
         </div>
+
         <div class="msg" id="heroErr"></div>
-        <img id="heroPreview" class="hero-preview" alt="Hero preview" onerror="this.style.display='none'" />
       </div>
 
       <div class="card">
@@ -253,7 +303,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EGP = (n) => Number(n || 0).toLocaleString() + " EGP";
 
-let products = [], orders = [], users = [], categories = [], editingId = null, colors = [], payments = [], heroImage = "", currentInv = {}, volumePricing = {};
+let products = [], orders = [], users = [], categories = [], editingId = null, colors = [], payments = [], currentInv = {}, volumePricing = {};
+let heroSlides = [
+  { image: "", text: "" },
+  { image: "", text: "" },
+  { image: "", text: "" }
+];
 
 async function refresh() {
   const d = await STARK_DB.getAdminData();
@@ -535,15 +590,32 @@ $("refreshMatrixBtn").onclick = () => {
   renderStockMatrix();
 };
 
-function updateHeroPreview() {
-  const prev = $("heroPreview");
-  if (!prev) return;
-  if (heroImage) {
-    prev.src = heroImage;
-    prev.style.display = "block";
-  } else {
-    prev.removeAttribute("src");
-    prev.style.display = "none";
+function updateHeroSlideUI(idx) {
+  const slide = heroSlides[idx] || { image: "", text: "" };
+  const urlInp = $(`heroUrl${idx}`);
+  const txtInp = $(`heroText${idx}`);
+  const prev = $(`heroPreview${idx}`);
+
+  if (urlInp) {
+    urlInp.value = slide.image && !slide.image.startsWith("data:") ? slide.image : "";
+  }
+  if (txtInp) {
+    txtInp.value = slide.text || "";
+  }
+  if (prev) {
+    if (slide.image) {
+      prev.src = slide.image;
+      prev.style.display = "block";
+    } else {
+      prev.removeAttribute("src");
+      prev.style.display = "none";
+    }
+  }
+}
+
+function updateAllHeroSlidesUI() {
+  for (let i = 0; i < 3; i++) {
+    updateHeroSlideUI(i);
   }
 }
 
@@ -580,9 +652,15 @@ function loadSettingsUI() {
   categories = Array.isArray(st.categories) && st.categories.length ? [...st.categories] : STARK_DB.getCategories();
   drawCategories();
 
-  heroImage = st.heroImage || "";
-  $("heroImgUrl").value = heroImage.startsWith("data:") ? "" : heroImage;
-  updateHeroPreview();
+  const rawSlides = Array.isArray(st.heroSlides) ? st.heroSlides : [];
+  heroSlides = [0, 1, 2].map((i) => {
+    const s = rawSlides[i] || {};
+    return {
+      image: String(s.image || (i === 0 ? st.heroImage || "" : "")).trim(),
+      text: String(s.text || "").trim()
+    };
+  });
+  updateAllHeroSlidesUI();
 
   payments = (st.payments || []).map((p) => ({ ...p }));
   drawPays();
@@ -596,6 +674,57 @@ function loadSettingsUI() {
   $("shipOther").value = sh.areas?.Other ?? 100;
   $("discountsText").value = (st.discounts || []).map((d) => [d.code, d.type, d.value, d.minSubtotal || 0, !!d.active].join(",")).join("\n");
 }
+
+$("heroSlidesEditor")?.addEventListener("input", (e) => {
+  const idx = Number(e.target.dataset.sidx);
+  if (![0, 1, 2].includes(idx)) return;
+  if (e.target.id === `heroUrl${idx}`) {
+    heroSlides[idx].image = e.target.value.trim();
+    $("heroErr").textContent = "";
+    const prev = $(`heroPreview${idx}`);
+    if (prev) {
+      if (heroSlides[idx].image) {
+        prev.src = heroSlides[idx].image;
+        prev.style.display = "block";
+      } else {
+        prev.removeAttribute("src");
+        prev.style.display = "none";
+      }
+    }
+  } else if (e.target.id === `heroText${idx}`) {
+    heroSlides[idx].text = e.target.value;
+  }
+});
+
+$("heroSlidesEditor")?.addEventListener("change", (e) => {
+  if (e.target.type !== "file" || !e.target.files?.[0]) return;
+  const idx = Number(e.target.dataset.sidx);
+  if (![0, 1, 2].includes(idx)) return;
+  const file = e.target.files[0];
+  $("heroErr").textContent = `Uploading slide ${idx + 1} image to Supabase Storage...`;
+  compressImage(file, 1400, 0.78, async (dataUrl) => {
+    try {
+      const publicUrl = await STARK_DB.uploadImage(dataUrl, "hero");
+      heroSlides[idx].image = publicUrl;
+      $("heroErr").textContent = "";
+      updateHeroSlideUI(idx);
+    } catch (err) {
+      $("heroErr").textContent = err && err.message ? err.message : "Hero upload failed.";
+    }
+  });
+});
+
+$("heroSlidesEditor")?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".hero-clear-btn");
+  if (!btn) return;
+  const idx = Number(btn.dataset.sidx);
+  if (![0, 1, 2].includes(idx)) return;
+  heroSlides[idx] = { image: "", text: "" };
+  const fileInp = $(`heroFile${idx}`);
+  if (fileInp) fileInp.value = "";
+  $("heroErr").textContent = "";
+  updateHeroSlideUI(idx);
+});
 
 $("catAddBtn").onclick = async () => {
   const errEl = $("catErr");
@@ -922,37 +1051,6 @@ $("pSave").onclick = async () => {
   }
 };
 
-$("heroImgUrl").oninput = () => {
-  heroImage = $("heroImgUrl").value.trim();
-  $("heroErr").textContent = "";
-  updateHeroPreview();
-};
-
-$("heroImgFile").onchange = (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  $("heroErr").textContent = "Uploading hero image to Supabase Storage...";
-  compressImage(file, 1400, 0.78, async (dataUrl) => {
-    try {
-      const publicUrl = await STARK_DB.uploadImage(dataUrl, "hero");
-      heroImage = publicUrl;
-      $("heroImgUrl").value = publicUrl;
-      $("heroErr").textContent = "";
-      updateHeroPreview();
-    } catch (err) {
-      $("heroErr").textContent = err && err.message ? err.message : "Hero upload failed.";
-    }
-  });
-};
-
-$("heroImgClear").onclick = () => {
-  heroImage = "";
-  $("heroImgUrl").value = "";
-  $("heroImgFile").value = "";
-  $("heroErr").textContent = "";
-  updateHeroPreview();
-};
-
 $("payList").onchange = (e) => {
   if (e.target.dataset.pi !== undefined) payments[+e.target.dataset.pi].enabled = e.target.checked;
 };
@@ -971,13 +1069,21 @@ $("saveAllSettings").onclick = async () => {
   setOk.textContent = "";
   setErr.textContent = "";
   try {
+    const cleanSlides = [0, 1, 2].map((i) => ({
+      image: String($(`heroUrl${i}`)?.value ?? heroSlides[i]?.image ?? "").trim(),
+      text: String($(`heroText${i}`)?.value ?? heroSlides[i]?.text ?? "").trim()
+    }));
+    heroSlides = cleanSlides;
+    updateAllHeroSlidesUI();
+
     const discounts = $("discountsText").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map((line) => {
       const [code, type, value, minSubtotal = 0, active = "true"] = line.split(",").map((x) => x.trim());
       return { code, type, value: Number(value), minSubtotal: Number(minSubtotal), active: active.toLowerCase() === "true" };
     });
     const settings = {
       categories,
-      heroImage,
+      heroImage: cleanSlides[0]?.image || "",
+      heroSlides: cleanSlides,
       payments,
       shipping: {
         defaultFee: Number($("shipDefault").value),
