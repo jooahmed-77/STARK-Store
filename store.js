@@ -311,17 +311,21 @@ window.STARK_DB = (() => {
       writeLocal(LOCAL_KEYS.orders, state.orders);
 
       if (Array.isArray(dbSettings) && dbSettings[0]) {
+        const row = dbSettings[0];
         const localSavedCats = localSettings?.categories;
         const localSlides = normalizeHeroSlides(localSettings?.heroSlides, localSettings?.heroImage || "");
-        const dbSlidesRaw = dbSettings[0].hero_slides ?? dbSettings[0].heroSlides;
-        const dbSlides = normalizeHeroSlides(dbSlidesRaw, dbSettings[0].hero_image || "");
-        const mergedSlides = hasAnySlideData(dbSlides) ? dbSlides : localSlides;
+        const dbSlidesRaw = row.hero_slides ?? row.heroSlides;
+        const hasExplicitDbSlides = Array.isArray(dbSlidesRaw);
+        const dbSlides = normalizeHeroSlides(dbSlidesRaw, row.hero_image || "");
+        const mergedSlides = hasExplicitDbSlides
+          ? (hasAnySlideData(dbSlides) ? dbSlides : (hasAnySlideData(localSlides) ? localSlides : dbSlides))
+          : (hasAnySlideData(localSlides) ? localSlides : dbSlides);
 
         const mergedRaw = {
-          ...dbSettings[0],
+          ...row,
           heroSlides: mergedSlides,
-          categories: Array.isArray(dbSettings[0].categories) && dbSettings[0].categories.length
-            ? dbSettings[0].categories
+          categories: Array.isArray(row.categories) && row.categories.length
+            ? row.categories
             : (Array.isArray(localSavedCats) && localSavedCats.length ? localSavedCats : DEFAULT_CATEGORIES)
         };
         state.settings = normalizeSettings(mergedRaw);
@@ -400,19 +404,15 @@ window.STARK_DB = (() => {
 
     if (!isConfigured()) return true;
 
-    const basePayload = {
+    const fullPayload = {
       id: "main",
       hero_image: merged.heroImage || merged.heroSlides?.[0]?.image || "",
+      hero_slides: merged.heroSlides,
+      categories: merged.categories,
       payments: merged.payments,
       shipping: merged.shipping,
       discounts: merged.discounts,
       updated_at: new Date().toISOString()
-    };
-
-    const fullPayload = {
-      ...basePayload,
-      categories: merged.categories,
-      hero_slides: merged.heroSlides
     };
 
     try {
@@ -421,22 +421,12 @@ window.STARK_DB = (() => {
         headers: { Prefer: "resolution=merge-duplicates,return=representation" },
         body: JSON.stringify([fullPayload])
       });
-    } catch {
-      try {
-        await restRequest("/settings?on_conflict=id", {
-          method: "POST",
-          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-          body: JSON.stringify([{ ...basePayload, categories: merged.categories }])
-        });
-      } catch {
-        await restRequest("/settings?on_conflict=id", {
-          method: "POST",
-          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-          body: JSON.stringify([basePayload])
-        });
-      }
+      return true;
+    } catch (err) {
+      const errMsg = err && err.message ? err.message : "Failed to save settings to Supabase.";
+      state.lastError = errMsg;
+      throw new Error(errMsg);
     }
-    return true;
   }
 
   async function uploadImage(input, folder = "products") {
