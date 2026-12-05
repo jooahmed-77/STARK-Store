@@ -413,7 +413,7 @@ $("#viewAllBtn")?.addEventListener("click", () => {
   $("#trending")?.scrollIntoView({ behavior: "smooth" });
 });
 
-/* ---------- Hero slider (3 Slides + Custom Image & Text per Slide) ---------- */
+/* ---------- Hero slider (3 Slides + Custom Image & Title per Slide) ---------- */
 let slideIndex = 0;
 let heroTimer = null;
 let slideRenderToken = 0;
@@ -456,8 +456,8 @@ function getSlideConfig(idx) {
 
   return {
     eyebrow: baseSlide.eyebrow,
-    title: FIXED_HERO_TITLE,
-    sub: customText || baseSlide.sub,
+    title: customText || FIXED_HERO_TITLE,
+    sub: baseSlide.sub,
     image: customImg || baseSlide.image,
     bg: baseSlide.bg
   };
@@ -505,7 +505,7 @@ function showSlide(n) {
   const cur = $("#cur");
 
   if (eyebrow) eyebrow.textContent = slide.eyebrow;
-  if (title) title.innerHTML = FIXED_HERO_TITLE;
+  if (title) title.textContent = slide.title;
   if (sub) sub.textContent = slide.sub;
   if (cur) cur.textContent = pad(slideIndex + 1);
 }
