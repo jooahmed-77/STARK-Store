@@ -416,19 +416,43 @@ $("#viewAllBtn")?.addEventListener("click", () => {
 /* ---------- Hero slider (3 Slides + Custom Image & Text per Slide) ---------- */
 let slideIndex = 0;
 let heroTimer = null;
+let slideRenderToken = 0;
+
+function readStoredHeroSlidesFallback() {
+  try {
+    const raw = localStorage.getItem("stark_settings_v1");
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed?.heroSlides) ? parsed.heroSlides : [];
+  } catch {
+    return [];
+  }
+}
 
 function getSlideConfig(idx) {
   const baseSlide = HERO_SLIDES[idx] || HERO_SLIDES[0];
   const settings = window.STARK_DB?.getSettings ? window.STARK_DB.getSettings() : {};
-  const customSlides = Array.isArray(settings?.heroSlides) ? settings.heroSlides : [];
-  const customItem = customSlides[idx] || {};
+  const dbSlides = Array.isArray(settings?.heroSlides) ? settings.heroSlides : [];
+  const localSlides = readStoredHeroSlidesFallback();
 
-  let customImg = String(customItem.image || "").trim();
-  if (!customImg && idx === 0 && settings?.heroImage) {
-    customImg = String(settings.heroImage).trim();
-  }
+  const dbItem = dbSlides[idx] || {};
+  const localItem = localSlides[idx] || {};
 
-  const customText = String(customItem.text || "").trim();
+  const customImg = String(
+    dbItem.image ||
+    dbItem.img ||
+    dbItem.url ||
+    localItem.image ||
+    localItem.img ||
+    localItem.url ||
+    (idx === 0 ? (settings?.heroImage || "") : "")
+  ).trim();
+
+  const customText = String(
+    dbItem.text ||
+    localItem.text ||
+    ""
+  ).trim();
 
   return {
     eyebrow: baseSlide.eyebrow,
@@ -442,22 +466,38 @@ function getSlideConfig(idx) {
 const totEl = $("#tot");
 if (totEl) totEl.textContent = pad(HERO_SLIDES.length);
 
+function applyHeroBackground(bgEl, slide, token) {
+  if (!bgEl) return;
+  const imgUrl = String(slide.image || "").trim();
+  if (!imgUrl) {
+    bgEl.style.background = slide.bg;
+    bgEl.style.opacity = "1";
+    return;
+  }
+
+  const probe = new Image();
+  probe.onload = () => {
+    if (token !== slideRenderToken) return;
+    bgEl.style.background = `url("${imgUrl.replace(/"/g, "%22")}") center 22%/cover no-repeat`;
+    bgEl.style.opacity = "1";
+  };
+  probe.onerror = () => {
+    if (token !== slideRenderToken) return;
+    bgEl.style.background = slide.bg;
+    bgEl.style.opacity = "1";
+  };
+  bgEl.style.opacity = "1";
+  probe.src = imgUrl;
+}
+
 function showSlide(n) {
   if (!HERO_SLIDES.length) return;
   slideIndex = (n + HERO_SLIDES.length) % HERO_SLIDES.length;
   const slide = getSlideConfig(slideIndex);
   const bg = $("#heroBg");
-  const activeImg = slide.image;
+  const token = ++slideRenderToken;
 
-  if (bg) {
-    bg.style.opacity = 0;
-    setTimeout(() => {
-      bg.style.background = activeImg
-        ? `url("${activeImg}") center 22%/cover no-repeat`
-        : slide.bg;
-      bg.style.opacity = 1;
-    }, 90);
-  }
+  applyHeroBackground(bg, slide, token);
 
   const eyebrow = $("#heroEyebrow");
   const title = $("#heroTitle");
@@ -483,6 +523,12 @@ $("#next")?.addEventListener("click", () => {
 $("#prev")?.addEventListener("click", () => {
   showSlide(slideIndex - 1);
   startHeroAuto();
+});
+
+window.addEventListener("storage", (e) => {
+  if (e.key === "stark_settings_v1") {
+    showSlide(slideIndex);
+  }
 });
 
 showSlide(0);
@@ -929,6 +975,7 @@ $("#nlForm")?.addEventListener("submit", (e) => {
 /* ---------- Boot ---------- */
 (async () => {
   updateCartBadge();
+  showSlide(slideIndex);
   renderCategoriesBar();
   if (window.STARK_DB) {
     await window.STARK_DB.init([]);
