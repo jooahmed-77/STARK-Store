@@ -9,6 +9,12 @@ window.STARK_DB = (() => {
 
   const DEFAULT_CATEGORIES = ["HOODIES", "WATCHES", "PERFUMES"];
 
+  const DEFAULT_HERO_SLIDES = [
+    { image: "", text: "" },
+    { image: "", text: "" },
+    { image: "", text: "" }
+  ];
+
   const LOCAL_KEYS = {
     products: "stark_products_v1",
     orders: "stark_orders_v1",
@@ -18,6 +24,7 @@ window.STARK_DB = (() => {
 
   const DEFAULT_SETTINGS = {
     heroImage: "",
+    heroSlides: clone(DEFAULT_HERO_SLIDES),
     categories: [...DEFAULT_CATEGORIES],
     payments: [
       { id: "cod", label: "Cash on Delivery (COD)", enabled: true },
@@ -49,6 +56,33 @@ window.STARK_DB = (() => {
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
+  }
+
+  function normalizeHeroSlides(rawSlides, fallbackSingleImage = "") {
+    const arr = Array.isArray(rawSlides) ? rawSlides : [];
+    const slides = [];
+    for (let i = 0; i < 3; i++) {
+      const item = arr[i];
+      if (typeof item === "string") {
+        slides.push({
+          image: i === 0 ? String(item || fallbackSingleImage || "").trim() : String(item || "").trim(),
+          text: ""
+        });
+      } else if (item && typeof item === "object") {
+        const rawImg = String(item.image ?? item.img ?? item.url ?? "").trim();
+        const rawTxt = String(item.text ?? item.title ?? item.sub ?? item.eyebrow ?? "").trim();
+        slides.push({
+          image: rawImg || (i === 0 ? String(fallbackSingleImage || "").trim() : ""),
+          text: rawTxt
+        });
+      } else {
+        slides.push({
+          image: i === 0 ? String(fallbackSingleImage || "").trim() : "",
+          text: ""
+        });
+      }
+    }
+    return slides;
   }
 
   function normalizeCategories(rawCats) {
@@ -209,8 +243,14 @@ window.STARK_DB = (() => {
   function normalizeSettings(raw) {
     const s = raw || {};
     const rawCats = s.categories ?? s.shipping?.categories;
+    const singleHero = String(s.hero_image ?? s.heroImage ?? "").trim();
+    const rawSlides = s.hero_slides ?? s.heroSlides;
+    const heroSlides = normalizeHeroSlides(rawSlides, singleHero);
+    const resolvedHero = singleHero || heroSlides[0]?.image || "";
+
     return {
-      heroImage: String(s.hero_image ?? s.heroImage ?? ""),
+      heroImage: resolvedHero,
+      heroSlides,
       categories: normalizeCategories(rawCats),
       payments: Array.isArray(s.payments) && s.payments.length ? s.payments : clone(DEFAULT_SETTINGS.payments),
       shipping: {
@@ -233,7 +273,8 @@ window.STARK_DB = (() => {
     state.products = localProds;
     state.orders = readLocal(LOCAL_KEYS.orders, []);
     state.users = readLocal(LOCAL_KEYS.users, []);
-    state.settings = normalizeSettings(readLocal(LOCAL_KEYS.settings, DEFAULT_SETTINGS));
+    const localSettings = readLocal(LOCAL_KEYS.settings, DEFAULT_SETTINGS);
+    state.settings = normalizeSettings(localSettings);
 
     if (!isConfigured()) return true;
 
@@ -266,9 +307,16 @@ window.STARK_DB = (() => {
       writeLocal(LOCAL_KEYS.orders, state.orders);
 
       if (Array.isArray(dbSettings) && dbSettings[0]) {
-        const localSavedCats = readLocal(LOCAL_KEYS.settings, DEFAULT_SETTINGS)?.categories;
+        const localSavedCats = localSettings?.categories;
+        const localSlides = normalizeHeroSlides(localSettings?.heroSlides, localSettings?.heroImage || "");
+        const dbSlidesRaw = dbSettings[0].hero_slides ?? dbSettings[0].heroSlides;
+        const mergedSlides = Array.isArray(dbSlidesRaw) && dbSlidesRaw.length
+          ? normalizeHeroSlides(dbSlidesRaw, dbSettings[0].hero_image || "")
+          : localSlides;
+
         const mergedRaw = {
           ...dbSettings[0],
+          heroSlides: mergedSlides,
           categories: Array.isArray(dbSettings[0].categories) && dbSettings[0].categories.length
             ? dbSettings[0].categories
             : (Array.isArray(localSavedCats) && localSavedCats.length ? localSavedCats : DEFAULT_CATEGORIES)
@@ -351,26 +399,39 @@ window.STARK_DB = (() => {
 
     const basePayload = {
       id: "main",
-      hero_image: merged.heroImage || "",
+      hero_image: merged.heroImage || merged.heroSlides?.[0]?.image || "",
       payments: merged.payments,
       shipping: merged.shipping,
       discounts: merged.discounts,
       updated_at: new Date().toISOString()
     };
 
+    const fullPayload = {
+      ...basePayload,
+      categories: merged.categories,
+      hero_slides: merged.heroSlides
+    };
+
     try {
       await restRequest("/settings?on_conflict=id", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-        body: JSON.stringify([{ ...basePayload, categories: merged.categories }])
+        body: JSON.stringify([fullPayload])
       });
     } catch {
-      // Fallback if the settings table does not have a dedicated "categories" column yet
-      await restRequest("/settings?on_conflict=id", {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-        body: JSON.stringify([basePayload])
-      });
+      try {
+        await restRequest("/settings?on_conflict=id", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify([{ ...basePayload, categories: merged.categories }])
+        });
+      } catch {
+        await restRequest("/settings?on_conflict=id", {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify([basePayload])
+        });
+      }
     }
     return true;
   }
