@@ -256,6 +256,16 @@
       </div>
 
       <div class="card">
+        <h3>Customer Support / خدمة العملاء</h3>
+        <div class="grid">
+          <div>
+            <label for="supportPhone">WhatsApp / Support Phone</label>
+            <input id="supportPhone" type="tel" placeholder="+20 120 219 9308" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
         <h3>Payment methods</h3>
         <div id="payList"></div>
         <div class="crow">
@@ -682,6 +692,10 @@ function loadSettingsUI() {
   });
   updateAllHeroSlidesUI();
 
+  if ($("supportPhone")) {
+    $("supportPhone").value = st.supportPhone || "+20 120 219 9308";
+  }
+
   payments = (st.payments || []).map((p) => ({ ...p }));
   drawPays();
 
@@ -1093,6 +1107,8 @@ $("saveAllSettings").onclick = async () => {
     heroSlides = cleanSlides;
     updateAllHeroSlidesUI();
 
+    const supportPhone = String($("supportPhone")?.value || "").trim() || "+20 120 219 9308";
+
     const discounts = $("discountsText").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map((line) => {
       const [code, type, value, minSubtotal = 0, active = "true"] = line.split(",").map((x) => x.trim());
       return { code, type, value: Number(value), minSubtotal: Number(minSubtotal), active: active.toLowerCase() === "true" };
@@ -1101,6 +1117,7 @@ $("saveAllSettings").onclick = async () => {
       categories,
       heroImage: cleanSlides[0]?.image || "",
       heroSlides: cleanSlides,
+      supportPhone,
       payments,
       shipping: {
         defaultFee: Number($("shipDefault").value),
