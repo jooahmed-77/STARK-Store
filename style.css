@@ -1030,6 +1030,95 @@ svg {
   font-style: normal;
 }
 
+/* Floating WhatsApp Support Widget & Bubble */
+.stark-wa-wrap {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.stark-wa-bubble {
+  background: #111111;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 9px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+  position: relative;
+  transform-origin: 85% 100%;
+  opacity: 0;
+  transform: translateY(10px) scale(0.9);
+  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.stark-wa-bubble::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: -6px;
+  width: 11px;
+  height: 11px;
+  background: #111111;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  transform: rotate(45deg);
+}
+
+.stark-wa-bubble.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.stark-wa-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(37, 211, 102, 0.38);
+  pointer-events: auto;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+
+.stark-wa-btn:hover {
+  transform: translateY(-2px) scale(1.05);
+  background: #20bd5a;
+  box-shadow: 0 14px 28px rgba(37, 211, 102, 0.48);
+}
+
+.stark-wa-btn svg {
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
+}
+
+@media (max-width: 600px) {
+  .stark-wa-wrap {
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .stark-wa-btn {
+    width: 52px;
+    height: 52px;
+  }
+}
+
 /* Right Slide-Over Bag Drawer */
 .bag-drawer {
   position: fixed;
