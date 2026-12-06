@@ -1,5 +1,6 @@
 /* ===== DEFAULT CONTENT FALLBACK ===== */
 const FIXED_HERO_TITLE = "WELCOME TO STARK";
+const DEFAULT_SUPPORT_PHONE = "+20 120 219 9308";
 
 const HERO_SLIDES = [
   {
@@ -232,6 +233,7 @@ function closeIntro() {
     try { introVideo?.pause(); } catch {}
     siteIntro.remove();
     syncBodyLock();
+    window.dispatchEvent(new Event("stark:introClosed"));
   }, 450);
 }
 
@@ -964,6 +966,64 @@ function renderProducts() {
   });
 }
 
+/* ---------- Floating WhatsApp Support Widget + Bubble ---------- */
+function getSupportPhone() {
+  try {
+    const dbPhone = window.STARK_DB?.getSettings ? window.STARK_DB.getSettings()?.supportPhone : "";
+    if (dbPhone && String(dbPhone).trim()) return String(dbPhone).trim();
+  } catch {}
+  try {
+    const raw = localStorage.getItem("stark_settings_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const p = parsed?.supportPhone || parsed?.support_phone || "";
+      if (String(p).trim()) return String(p).trim();
+    }
+  } catch {}
+  return DEFAULT_SUPPORT_PHONE;
+}
+
+function toWhatsAppDigits(phone) {
+  let digits = String(phone || "").replace(/\D+/g, "");
+  if (!digits) digits = "201202199308";
+  if (digits.startsWith("01") && digits.length === 11) {
+    digits = "20" + digits.slice(1);
+  }
+  return digits;
+}
+
+function initWhatsAppSupportWidget() {
+  const bubble = $("#starkWaBubble");
+  const link = $("#starkWaLink");
+  if (!bubble || !link) return;
+  let hideTimer = null;
+
+  const syncSupportPhoneLink = () => {
+    link.href = `https://wa.me/${toWhatsAppDigits(getSupportPhone())}`;
+  };
+
+  const triggerBubbleFor3s = () => {
+    if ($("#siteIntro")) return;
+    clearTimeout(hideTimer);
+    bubble.classList.add("show");
+    hideTimer = setTimeout(() => {
+      bubble.classList.remove("show");
+    }, 3000);
+  };
+
+  syncSupportPhoneLink();
+  if (!$("#siteIntro")) {
+    triggerBubbleFor3s();
+  }
+
+  window.addEventListener("stark:introClosed", triggerBubbleFor3s);
+  link.addEventListener("mouseenter", triggerBubbleFor3s);
+  window.addEventListener("storage", (e) => {
+    if (e.key === "stark_settings_v1") syncSupportPhoneLink();
+  });
+  setInterval(syncSupportPhoneLink, 1500);
+}
+
 /* ---------- Newsletter ---------- */
 $("#nlForm")?.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -975,12 +1035,14 @@ $("#nlForm")?.addEventListener("submit", (e) => {
 /* ---------- Boot ---------- */
 (async () => {
   updateCartBadge();
+  initWhatsAppSupportWidget();
   showSlide(slideIndex);
   renderCategoriesBar();
   if (window.STARK_DB) {
     await window.STARK_DB.init([]);
     products = window.STARK_DB.getProducts();
   }
+  initWhatsAppSupportWidget();
   showSlide(slideIndex);
   renderCategoriesBar();
   renderProducts();
