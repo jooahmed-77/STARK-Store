@@ -45,6 +45,16 @@
     </section>
   </main>
 
+  <!-- Floating WhatsApp Support Widget -->
+  <div class="stark-wa-wrap" id="starkWaWidget">
+    <div class="stark-wa-bubble" id="starkWaBubble" role="status" aria-live="polite">خدمة العملاء هنا</div>
+    <a class="stark-wa-btn" id="starkWaLink" href="https://wa.me/201202199308" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Customer Support">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 3C8.82 3 3 8.82 3 16c0 2.3.6 4.54 1.74 6.52L3 29l6.66-1.72A12.93 12.93 0 0016 29c7.18 0 13-5.82 13-13S23.18 3 16 3zm0 23.8c-2.05 0-4.06-.55-5.81-1.59l-.42-.25-3.95 1.02 1.05-3.85-.27-.44A10.74 10.74 0 015.2 16c0-5.96 4.84-10.8 10.8-10.8S26.8 10.04 26.8 16 21.96 26.8 16 26.8zm5.92-8.09c-.32-.16-1.92-.95-2.22-1.06-.3-.11-.52-.16-.74.16-.22.32-.85 1.06-1.04 1.28-.19.22-.38.24-.7.08-.32-.16-1.36-.5-2.59-1.6-.96-.85-1.6-1.91-1.79-2.23-.19-.32-.02-.49.14-.65.14-.14.32-.38.48-.57.16-.19.21-.32.32-.54.11-.22.05-.41-.03-.57-.08-.16-.74-1.79-1.02-2.45-.27-.64-.54-.56-.74-.57h-.63c-.22 0-.57.08-.87.41-.3.32-1.14 1.11-1.14 2.71s1.17 3.15 1.33 3.37c.16.22 2.3 3.51 5.57 4.92.78.34 1.39.54 1.86.69.78.25 1.49.21 2.05.13.63-.09 1.92-.78 2.19-1.54.27-.76.27-1.41.19-1.54-.08-.13-.3-.21-.62-.37z"/>
+      </svg>
+    </a>
+  </div>
+
   <aside class="bag-drawer" id="cartModal" aria-hidden="true">
     <div class="bag-panel" id="cartBox" role="dialog" aria-modal="true" aria-label="Your Bag"></div>
   </aside>
@@ -71,6 +81,7 @@
     const CART_KEY = "stark_bag_v1";
     const ORDERS_FALLBACK_KEY = "stark_orders_v1";
     const ADMIN_PASS = "mahmoud2000admin";
+    const DEFAULT_SUPPORT_PHONE = "+20 120 219 9308";
     const EGYPT_GOVERNORATES = [
       "Cairo", "Giza", "Alexandria", "Qalyubia", "Dakahlia", "Sharqia", "Gharbia",
       "Monufia", "Kafr El Sheikh", "Beheira", "Damietta", "Port Said", "Ismailia",
@@ -82,6 +93,58 @@
     const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
     const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function getSupportPhone() {
+      try {
+        const dbPhone = window.STARK_DB?.getSettings ? window.STARK_DB.getSettings()?.supportPhone : "";
+        if (dbPhone && String(dbPhone).trim()) return String(dbPhone).trim();
+      } catch {}
+      try {
+        const raw = localStorage.getItem("stark_settings_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const p = parsed?.supportPhone || parsed?.support_phone || "";
+          if (String(p).trim()) return String(p).trim();
+        }
+      } catch {}
+      return DEFAULT_SUPPORT_PHONE;
+    }
+
+    function toWhatsAppDigits(phone) {
+      let digits = String(phone || "").replace(/\D+/g, "");
+      if (!digits) digits = "201202199308";
+      if (digits.startsWith("01") && digits.length === 11) {
+        digits = "20" + digits.slice(1);
+      }
+      return digits;
+    }
+
+    function initWhatsAppBubble() {
+      const bubble = $("#starkWaBubble");
+      const link = $("#starkWaLink");
+      if (!bubble || !link) return;
+      let hideTimer = null;
+
+      const syncLink = () => {
+        link.href = `https://wa.me/${toWhatsAppDigits(getSupportPhone())}`;
+      };
+
+      const showBubble = () => {
+        clearTimeout(hideTimer);
+        bubble.classList.add("show");
+        hideTimer = setTimeout(() => {
+          bubble.classList.remove("show");
+        }, 3000);
+      };
+
+      syncLink();
+      showBubble();
+      link.addEventListener("mouseenter", showBubble);
+      window.addEventListener("storage", (e) => {
+        if (e.key === "stark_settings_v1") syncLink();
+      });
+      setInterval(syncLink, 1500);
+    }
 
     function isProductSoldOut(product) {
       const inv = product?.inventory;
@@ -666,11 +729,13 @@
 
     (async () => {
       updateCartBadge();
+      initWhatsAppBubble();
       let list = [];
       if (window.STARK_DB) {
         await window.STARK_DB.init([]);
         list = window.STARK_DB.getProducts();
       }
+      initWhatsAppBubble();
       const params = new URLSearchParams(window.location.search);
       const idParam = params.get("id");
       let found = list.find((p) => String(p.id) === String(idParam));
