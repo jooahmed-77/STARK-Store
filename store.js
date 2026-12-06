@@ -8,6 +8,7 @@ window.STARK_DB = (() => {
   const ANON_KEY = String(SUPABASE_ANON_KEY || "").trim();
 
   const DEFAULT_CATEGORIES = ["HOODIES", "WATCHES", "PERFUMES"];
+  const DEFAULT_SUPPORT_PHONE = "+20 120 219 9308";
 
   const DEFAULT_HERO_SLIDES = [
     { image: "", text: "" },
@@ -26,6 +27,7 @@ window.STARK_DB = (() => {
     heroImage: "",
     heroSlides: clone(DEFAULT_HERO_SLIDES),
     categories: [...DEFAULT_CATEGORIES],
+    supportPhone: DEFAULT_SUPPORT_PHONE,
     payments: [
       { id: "cod", label: "Cash on Delivery (COD)", enabled: true },
       { id: "card", label: "Credit / Debit Card", enabled: false },
@@ -99,6 +101,11 @@ window.STARK_DB = (() => {
       }
     }
     return cleaned.length ? cleaned : [...DEFAULT_CATEGORIES];
+  }
+
+  function normalizeSupportPhone(rawPhone) {
+    const cleaned = String(rawPhone || "").trim();
+    return cleaned || DEFAULT_SUPPORT_PHONE;
   }
 
   function isConfigured() {
@@ -251,11 +258,13 @@ window.STARK_DB = (() => {
     const rawSlides = s.hero_slides ?? s.heroSlides;
     const heroSlides = normalizeHeroSlides(rawSlides, singleHero);
     const resolvedHero = singleHero || heroSlides[0]?.image || "";
+    const supportPhone = normalizeSupportPhone(s.support_phone ?? s.supportPhone);
 
     return {
       heroImage: resolvedHero,
       heroSlides,
       categories: normalizeCategories(rawCats),
+      supportPhone,
       payments: Array.isArray(s.payments) && s.payments.length ? s.payments : clone(DEFAULT_SETTINGS.payments),
       shipping: {
         defaultFee: Number(s.shipping?.defaultFee ?? DEFAULT_SETTINGS.shipping.defaultFee),
@@ -326,7 +335,8 @@ window.STARK_DB = (() => {
           heroSlides: mergedSlides,
           categories: Array.isArray(row.categories) && row.categories.length
             ? row.categories
-            : (Array.isArray(localSavedCats) && localSavedCats.length ? localSavedCats : DEFAULT_CATEGORIES)
+            : (Array.isArray(localSavedCats) && localSavedCats.length ? localSavedCats : DEFAULT_CATEGORIES),
+          supportPhone: row.support_phone || row.supportPhone || localSettings?.supportPhone || DEFAULT_SUPPORT_PHONE
         };
         state.settings = normalizeSettings(mergedRaw);
         writeLocal(LOCAL_KEYS.settings, state.settings);
@@ -409,6 +419,7 @@ window.STARK_DB = (() => {
       hero_image: merged.heroImage || merged.heroSlides?.[0]?.image || "",
       hero_slides: merged.heroSlides,
       categories: merged.categories,
+      support_phone: merged.supportPhone,
       payments: merged.payments,
       shipping: merged.shipping,
       discounts: merged.discounts,
@@ -423,7 +434,23 @@ window.STARK_DB = (() => {
       });
       return true;
     } catch (err) {
-      const errMsg = err && err.message ? err.message : "Failed to save settings to Supabase.";
+      const msg = err && err.message ? err.message : "";
+      if (msg.includes("support_phone")) {
+        const { support_phone, ...fallbackPayload } = fullPayload;
+        try {
+          await restRequest("/settings?on_conflict=id", {
+            method: "POST",
+            headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+            body: JSON.stringify([fallbackPayload])
+          });
+          return true;
+        } catch (fallbackErr) {
+          const fbMsg = fallbackErr && fallbackErr.message ? fallbackErr.message : "Failed to save settings to Supabase.";
+          state.lastError = fbMsg;
+          throw new Error(fbMsg);
+        }
+      }
+      const errMsg = msg || "Failed to save settings to Supabase.";
       state.lastError = errMsg;
       throw new Error(errMsg);
     }
