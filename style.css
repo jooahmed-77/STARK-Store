@@ -499,7 +499,7 @@ svg {
   color: #ffffff;
 }
 
-/* Trending & Product cards */
+/* Trending & Product cards (No frames) */
 .trending {
   padding: 26px var(--pad) 0;
 }
@@ -524,44 +524,38 @@ svg {
   padding: 6px 2px;
 }
 
-/* Category Cards with Small Hero Image + Label Below */
+/* Category images (Frameless full image + label below) */
 .category-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 .cat-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 8px 6px 10px;
-  border-radius: 12px;
-  border: 1.5px solid var(--border);
-  background: var(--surface);
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--ink);
-  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .cat-card:hover {
   transform: translateY(-2px);
-  border-color: var(--ink);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
 }
 
 .cat-card-media {
-  width: 58px;
-  height: 58px;
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: transparent;
   overflow: hidden;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .cat-card-media img {
@@ -572,46 +566,35 @@ svg {
 }
 
 .cat-card-fallback {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--ink);
 }
 
 .cat-card-label {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  line-height: 1.2;
+  line-height: 1.25;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+  padding-bottom: 2px;
 }
 
-.cat-card.on {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
-  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.16);
+.cat-card.on .cat-card-label {
+  border-bottom: 2px solid var(--ink);
 }
 
-.cat-card.on .cat-card-media {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: #1f1f1f;
-}
-
-.cat-card.on .cat-card-fallback {
-  color: #ffffff;
-}
-
-/* Larger Product Grid & Cards */
+/* Frameless Large Product Grid & Cards */
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 20px 14px;
 }
 
 .empty {
@@ -623,19 +606,21 @@ svg {
 }
 
 .card {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 11px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
 }
 
 .thumb {
   position: relative;
-  aspect-ratio: 1 / 1.24;
-  background: var(--surface);
-  border-radius: 10px;
+  width: 100%;
+  aspect-ratio: 1 / 1.32;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
   cursor: pointer;
 }
@@ -679,8 +664,8 @@ svg {
 
 .card-offer-badge {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 8px;
+  left: 8px;
   z-index: 4;
   background: #b91c1c;
   color: #ffffff;
@@ -787,8 +772,8 @@ svg {
 
 .heart {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -813,14 +798,14 @@ svg {
   font-size: 18px;
   font-weight: 700;
   line-height: 1.3;
-  margin: 12px 2px 5px;
+  margin: 10px 0 4px;
   cursor: pointer;
 }
 
 .price {
   font-size: 18px;
   font-weight: 800;
-  margin: 0 2px;
+  margin: 0;
 }
 
 .price s {
@@ -837,7 +822,7 @@ svg {
 
 .more {
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 10px;
 }
 
 .more a.card-btn {
@@ -1583,42 +1568,30 @@ svg {
   }
 
   .category-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .cat-card {
-    min-width: 112px;
-    padding: 9px 12px 10px;
-  }
-
-  .cat-card-media {
-    width: 68px;
-    height: 68px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
   }
 
   .cat-card-label {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 22px;
+    gap: 24px 18px;
   }
 
   .card {
-    padding: 14px;
-    border-radius: 14px;
+    padding: 0;
   }
 
   .thumb {
-    aspect-ratio: 1 / 1.22;
+    aspect-ratio: 1 / 1.3;
   }
 
   .card h4 {
     font-size: 19px;
-    margin-top: 14px;
+    margin-top: 12px;
   }
 
   .price {
