@@ -27,6 +27,7 @@ window.STARK_DB = (() => {
     heroImage: "",
     heroSlides: clone(DEFAULT_HERO_SLIDES),
     categories: [...DEFAULT_CATEGORIES],
+    categoryImages: {},
     supportPhone: DEFAULT_SUPPORT_PHONE,
     payments: [
       { id: "cod", label: "Cash on Delivery (COD)", enabled: true },
@@ -101,6 +102,19 @@ window.STARK_DB = (() => {
       }
     }
     return cleaned.length ? cleaned : [...DEFAULT_CATEGORIES];
+  }
+
+  function normalizeCategoryImages(rawMap) {
+    const map = {};
+    if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return map;
+    for (const [k, v] of Object.entries(rawMap)) {
+      const key = String(k || "").trim().toUpperCase();
+      const val = String(v || "").trim();
+      if (key && val) {
+        map[key] = val;
+      }
+    }
+    return map;
   }
 
   function normalizeSupportPhone(rawPhone) {
@@ -254,6 +268,7 @@ window.STARK_DB = (() => {
   function normalizeSettings(raw) {
     const s = raw || {};
     const rawCats = s.categories ?? s.shipping?.categories;
+    const rawCatImgs = s.category_images ?? s.categoryImages;
     const singleHero = String(s.hero_image ?? s.heroImage ?? "").trim();
     const rawSlides = s.hero_slides ?? s.heroSlides;
     const heroSlides = normalizeHeroSlides(rawSlides, singleHero);
@@ -264,6 +279,7 @@ window.STARK_DB = (() => {
       heroImage: resolvedHero,
       heroSlides,
       categories: normalizeCategories(rawCats),
+      categoryImages: normalizeCategoryImages(rawCatImgs),
       supportPhone,
       payments: Array.isArray(s.payments) && s.payments.length ? s.payments : clone(DEFAULT_SETTINGS.payments),
       shipping: {
@@ -322,6 +338,10 @@ window.STARK_DB = (() => {
       if (Array.isArray(dbSettings) && dbSettings[0]) {
         const row = dbSettings[0];
         const localSavedCats = localSettings?.categories;
+        const localCatImgs = normalizeCategoryImages(localSettings?.categoryImages);
+        const dbCatImgs = normalizeCategoryImages(row.category_images ?? row.categoryImages);
+        const mergedCatImgs = { ...localCatImgs, ...dbCatImgs };
+
         const localSlides = normalizeHeroSlides(localSettings?.heroSlides, localSettings?.heroImage || "");
         const dbSlidesRaw = row.hero_slides ?? row.heroSlides;
         const hasExplicitDbSlides = Array.isArray(dbSlidesRaw);
@@ -336,6 +356,7 @@ window.STARK_DB = (() => {
           categories: Array.isArray(row.categories) && row.categories.length
             ? row.categories
             : (Array.isArray(localSavedCats) && localSavedCats.length ? localSavedCats : DEFAULT_CATEGORIES),
+          categoryImages: mergedCatImgs,
           supportPhone: row.support_phone || row.supportPhone || localSettings?.supportPhone || DEFAULT_SUPPORT_PHONE
         };
         state.settings = normalizeSettings(mergedRaw);
@@ -391,11 +412,24 @@ window.STARK_DB = (() => {
     return normalizeCategories(state.settings?.categories);
   }
 
-  async function saveCategories(nextCats) {
+  function getCategoryImages() {
+    return normalizeCategoryImages(state.settings?.categoryImages);
+  }
+
+  async function saveCategories(nextCats, nextCatImages = null) {
     const cleanCats = normalizeCategories(nextCats);
+    const mergedCatImgs = {
+      ...normalizeCategoryImages(state.settings?.categoryImages),
+      ...(nextCatImages && typeof nextCatImages === "object" ? normalizeCategoryImages(nextCatImages) : {})
+    };
+    const prunedCatImgs = {};
+    for (const cat of cleanCats) {
+      if (mergedCatImgs[cat]) prunedCatImgs[cat] = mergedCatImgs[cat];
+    }
     return saveSettings({
       ...state.settings,
-      categories: cleanCats
+      categories: cleanCats,
+      categoryImages: prunedCatImgs
     });
   }
 
@@ -419,6 +453,7 @@ window.STARK_DB = (() => {
       hero_image: merged.heroImage || merged.heroSlides?.[0]?.image || "",
       hero_slides: merged.heroSlides,
       categories: merged.categories,
+      category_images: merged.categoryImages,
       support_phone: merged.supportPhone,
       payments: merged.payments,
       shipping: merged.shipping,
@@ -426,23 +461,25 @@ window.STARK_DB = (() => {
       updated_at: new Date().toISOString()
     };
 
-    try {
+    const tryPost = async (payloadObj) => {
       await restRequest("/settings?on_conflict=id", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-        body: JSON.stringify([fullPayload])
+        body: JSON.stringify([payloadObj])
       });
+    };
+
+    try {
+      await tryPost(fullPayload);
       return true;
     } catch (err) {
       const msg = err && err.message ? err.message : "";
-      if (msg.includes("support_phone")) {
-        const { support_phone, ...fallbackPayload } = fullPayload;
+      const stripped = { ...fullPayload };
+      if (msg.includes("support_phone")) delete stripped.support_phone;
+      if (msg.includes("category_images")) delete stripped.category_images;
+      if (Object.keys(stripped).length !== Object.keys(fullPayload).length) {
         try {
-          await restRequest("/settings?on_conflict=id", {
-            method: "POST",
-            headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-            body: JSON.stringify([fallbackPayload])
-          });
+          await tryPost(stripped);
           return true;
         } catch (fallbackErr) {
           const fbMsg = fallbackErr && fallbackErr.message ? fallbackErr.message : "Failed to save settings to Supabase.";
@@ -516,6 +553,7 @@ window.STARK_DB = (() => {
       users: state.users,
       settings: state.settings,
       categories: getCategories(),
+      categoryImages: getCategoryImages(),
       lastError: state.lastError
     };
   }
@@ -542,7 +580,7 @@ window.STARK_DB = (() => {
         {
           title: payload.title || payload.name || "Product",
           colorName: payload.colorName || "Default",
-          size: payload.size || "ONE SIZE",
+          size: it.size || "ONE SIZE",
           qty,
           price,
           img: payload.img || payload.image || ""
@@ -652,6 +690,7 @@ window.STARK_DB = (() => {
     getProducts,
     saveProducts,
     getCategories,
+    getCategoryImages,
     saveCategories,
     getSettings,
     saveSettings,
