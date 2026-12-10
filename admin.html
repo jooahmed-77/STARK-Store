@@ -32,15 +32,18 @@
     .grid label { display: block; font-size: 11px; color: #666666; text-transform: uppercase; margin-bottom: 3px; }
     .grid input, .grid select { width: 100%; }
     .cat-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 12px; }
+    .cat-items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin: 12px 0; }
+    .cat-item-card { border: 1px solid #e2e2de; border-radius: 10px; padding: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 8px; }
+    .cat-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .cat-item-preview { display: flex; align-items: center; gap: 10px; }
+    .cat-item-thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; border: 1px solid #dddddd; background: #f4f4f2; flex: none; }
+    .cat-item-controls { display: flex; flex-direction: column; gap: 6px; }
     .volume-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 10px; }
     .vol-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
     .vol-row input { width: 140px; }
     .offer-box { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-top: 10px; }
     .offer-toggle-lbl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
     .offer-badge-adm { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; margin-left: 6px; }
-    .cat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-    .cat-chip { display: inline-flex; align-items: center; gap: 8px; background: #ffffff; border: 1px solid #dcdcd6; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .cat-chip button { background: transparent; border: 0; color: #b91c1c; font-weight: 900; cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
     .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #eeeeee; }
     .s-new { background: #fef3c7; }
     .s-confirmed { background: #dbeafe; }
@@ -111,11 +114,13 @@
         <div style="overflow: auto"><table id="pTable"></table></div>
 
         <div class="cat-box">
-          <b>Categories / الأقسام</b>
-          <span style="color: #666; font-size: 12px;">(manage categories directly inside Products)</span>
-          <div id="catChips" class="cat-chips"></div>
+          <b>Categories &amp; Images / الأقسام وصورها</b>
+          <span style="color: #666; font-size: 12px;">(add a photo or image link for each category, e.g. a perfume bottle under PERFUMES)</span>
+          <div id="catCards" class="cat-items-grid"></div>
           <div class="crow" style="margin-bottom: 0;">
-            <input id="catNewInput" placeholder="New category (e.g. HOODIES, PERFUMES)" />
+            <input id="catNewInput" placeholder="New category (e.g. PERFUMES)" />
+            <input id="catNewImgUrl" placeholder="Category image URL (optional)" style="min-width: 200px;" />
+            <input id="catNewImgFile" type="file" accept="image/*" />
             <button class="b alt sm" id="catAddBtn" type="button">Add category</button>
           </div>
           <div class="ok" id="catOk"></div>
@@ -313,7 +318,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EGP = (n) => Number(n || 0).toLocaleString() + " EGP";
 
-let products = [], orders = [], users = [], categories = [], editingId = null, colors = [], payments = [], currentInv = {}, volumePricing = {};
+let products = [], orders = [], users = [], categories = [], categoryImages = {}, editingId = null, colors = [], payments = [], currentInv = {}, volumePricing = {};
 let heroSlides = [
   { image: "", text: "" },
   { image: "", text: "" },
@@ -334,6 +339,7 @@ async function refresh() {
   orders = d.orders || [];
   users = d.users || [];
   categories = Array.isArray(d.categories) && d.categories.length ? [...d.categories] : STARK_DB.getCategories();
+  categoryImages = { ...(d.categoryImages || STARK_DB.getCategoryImages?.() || {}) };
   $("pSyncErr").textContent = d.lastError ? ("Supabase notice: " + d.lastError) : "";
   render();
 }
@@ -650,11 +656,31 @@ function collectHeroSlidesFromDOM() {
 }
 
 function drawCategories() {
-  const wrap = $("catChips");
+  const wrap = $("catCards");
   if (wrap) {
-    wrap.innerHTML = categories.map((cat, idx) =>
-      `<span class="cat-chip">${esc(cat)}<button type="button" data-rm-cat="${idx}" title="Remove category">×</button></span>`
-    ).join("");
+    wrap.innerHTML = categories.map((cat, idx) => {
+      const imgUrl = String(categoryImages[cat] || "").trim();
+      const showUrl = imgUrl && !imgUrl.startsWith("data:") ? imgUrl : "";
+      return `
+        <div class="cat-item-card" data-cat-name="${esc(cat)}">
+          <div class="cat-item-top">
+            <b>${esc(cat)}</b>
+            <button type="button" class="b red sm" data-rm-cat="${idx}" title="Remove category">×</button>
+          </div>
+          <div class="cat-item-preview">
+            <img class="cat-item-thumb" src="${esc(imgUrl)}" alt="${esc(cat)}" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+            <div class="cat-item-controls" style="flex:1;">
+              <input type="text" class="cat-img-url" data-cat="${esc(cat)}" value="${esc(showUrl)}" placeholder="Image URL or path" />
+              <input type="file" class="cat-img-file" data-cat="${esc(cat)}" accept="image/*" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <button type="button" class="b alt sm cat-clear-img" data-cat="${esc(cat)}">Remove photo</button>
+            <button type="button" class="b grn sm cat-save-img" data-cat="${esc(cat)}">Save photo</button>
+          </div>
+        </div>
+      `;
+    }).join("");
   }
   syncCategoryControls($("pCat") ? $("pCat").value : "");
 }
@@ -680,6 +706,7 @@ $("pSizes")?.addEventListener("input", () => {
 function loadSettingsUI() {
   const st = STARK_DB.getSettings();
   categories = Array.isArray(st.categories) && st.categories.length ? [...st.categories] : STARK_DB.getCategories();
+  categoryImages = { ...(st.categoryImages || STARK_DB.getCategoryImages?.() || {}) };
   drawCategories();
 
   const rawSlides = Array.isArray(st.heroSlides) ? st.heroSlides : [];
@@ -766,6 +793,9 @@ $("catAddBtn").onclick = async () => {
   errEl.textContent = "";
   okEl.textContent = "";
   const raw = ($("catNewInput").value || "").trim().toUpperCase();
+  const urlVal = ($("catNewImgUrl")?.value || "").trim();
+  const fileVal = $("catNewImgFile")?.files?.[0];
+
   if (!raw) {
     errEl.textContent = "Enter a category name first.";
     return;
@@ -774,41 +804,158 @@ $("catAddBtn").onclick = async () => {
     errEl.textContent = "This category already exists.";
     return;
   }
+
   try {
+    let imgUrl = urlVal;
+    if (fileVal) {
+      okEl.textContent = `Uploading "${raw}" category photo...`;
+      imgUrl = await new Promise((resolve, reject) => {
+        compressImage(fileVal, 700, 0.78, async (dataUrl) => {
+          try {
+            const uploaded = await STARK_DB.uploadImage(dataUrl, "categories");
+            resolve(uploaded);
+          } catch (uploadErr) {
+            reject(uploadErr);
+          }
+        });
+      });
+    }
+
     const nextCats = [...categories, raw];
-    await STARK_DB.saveCategories(nextCats);
+    const nextImgs = { ...categoryImages };
+    if (imgUrl) {
+      nextImgs[raw] = imgUrl;
+    }
+
+    await STARK_DB.saveCategories(nextCats, nextImgs);
     categories = STARK_DB.getCategories();
+    categoryImages = STARK_DB.getCategoryImages?.() || nextImgs;
+
     $("catNewInput").value = "";
+    if ($("catNewImgUrl")) $("catNewImgUrl").value = "";
+    if ($("catNewImgFile")) $("catNewImgFile").value = "";
     drawCategories();
     okEl.textContent = `Category "${raw}" saved.`;
   } catch (err) {
+    okEl.textContent = "";
     errEl.textContent = err && err.message ? err.message : "Failed to save category.";
   }
 };
 
-$("catChips").onclick = async (e) => {
-  const btn = e.target.closest("[data-rm-cat]");
-  if (!btn) return;
+$("catCards")?.addEventListener("input", (e) => {
+  const inp = e.target.closest(".cat-img-url");
+  if (!inp) return;
+  const cat = String(inp.dataset.cat || "").trim().toUpperCase();
+  if (!cat) return;
+  const val = inp.value.trim();
+  if (val) {
+    categoryImages[cat] = val;
+  } else {
+    delete categoryImages[cat];
+  }
+  const thumb = inp.closest(".cat-item-card")?.querySelector(".cat-item-thumb");
+  if (thumb) {
+    if (val) {
+      thumb.src = val;
+      thumb.style.visibility = "visible";
+    } else {
+      thumb.removeAttribute("src");
+      thumb.style.visibility = "hidden";
+    }
+  }
+});
+
+$("catCards")?.addEventListener("change", (e) => {
+  const fileInp = e.target.closest(".cat-img-file");
+  if (!fileInp || !fileInp.files?.[0]) return;
+  const cat = String(fileInp.dataset.cat || "").trim().toUpperCase();
+  if (!cat) return;
+  const errEl = $("catErr");
+  const okEl = $("catOk");
+  errEl.textContent = "";
+  okEl.textContent = `Uploading photo for "${cat}"...`;
+
+  compressImage(fileInp.files[0], 700, 0.78, async (dataUrl) => {
+    try {
+      const publicUrl = await STARK_DB.uploadImage(dataUrl, "categories");
+      categoryImages[cat] = publicUrl;
+      await STARK_DB.saveCategories(categories, categoryImages);
+      categoryImages = STARK_DB.getCategoryImages?.() || categoryImages;
+      drawCategories();
+      okEl.textContent = `Photo updated for "${cat}".`;
+    } catch (err) {
+      okEl.textContent = "";
+      errEl.textContent = err && err.message ? err.message : "Failed to upload category photo.";
+    }
+  });
+});
+
+$("catCards")?.addEventListener("click", async (e) => {
   const errEl = $("catErr");
   const okEl = $("catOk");
   errEl.textContent = "";
   okEl.textContent = "";
-  const idx = Number(btn.dataset.rmCat);
-  if (categories.length <= 1) {
-    errEl.textContent = "Keep at least one category.";
+
+  const rmCatBtn = e.target.closest("[data-rm-cat]");
+  if (rmCatBtn) {
+    const idx = Number(rmCatBtn.dataset.rmCat);
+    if (categories.length <= 1) {
+      errEl.textContent = "Keep at least one category.";
+      return;
+    }
+    const removed = categories[idx];
+    const nextCats = categories.filter((_, i) => i !== idx);
+    const nextImgs = { ...categoryImages };
+    delete nextImgs[removed];
+    try {
+      await STARK_DB.saveCategories(nextCats, nextImgs);
+      categories = STARK_DB.getCategories();
+      categoryImages = STARK_DB.getCategoryImages?.() || nextImgs;
+      drawCategories();
+      okEl.textContent = `Removed "${removed}".`;
+    } catch (err) {
+      errEl.textContent = err && err.message ? err.message : "Failed to remove category.";
+    }
     return;
   }
-  const removed = categories[idx];
-  const nextCats = categories.filter((_, i) => i !== idx);
-  try {
-    await STARK_DB.saveCategories(nextCats);
-    categories = STARK_DB.getCategories();
-    drawCategories();
-    okEl.textContent = `Removed "${removed}".`;
-  } catch (err) {
-    errEl.textContent = err && err.message ? err.message : "Failed to remove category.";
+
+  const clearImgBtn = e.target.closest(".cat-clear-img");
+  if (clearImgBtn) {
+    const cat = String(clearImgBtn.dataset.cat || "").trim().toUpperCase();
+    if (!cat) return;
+    const nextImgs = { ...categoryImages };
+    delete nextImgs[cat];
+    try {
+      await STARK_DB.saveCategories(categories, nextImgs);
+      categoryImages = STARK_DB.getCategoryImages?.() || nextImgs;
+      drawCategories();
+      okEl.textContent = `Removed photo for "${cat}".`;
+    } catch (err) {
+      errEl.textContent = err && err.message ? err.message : "Failed to remove photo.";
+    }
+    return;
   }
-};
+
+  const saveImgBtn = e.target.closest(".cat-save-img");
+  if (saveImgBtn) {
+    const cat = String(saveImgBtn.dataset.cat || "").trim().toUpperCase();
+    const card = saveImgBtn.closest(".cat-item-card");
+    const urlInp = card?.querySelector(".cat-img-url");
+    if (!cat) return;
+    const val = (urlInp?.value || "").trim();
+    const nextImgs = { ...categoryImages };
+    if (val) nextImgs[cat] = val;
+    else delete nextImgs[cat];
+    try {
+      await STARK_DB.saveCategories(categories, nextImgs);
+      categoryImages = STARK_DB.getCategoryImages?.() || nextImgs;
+      drawCategories();
+      okEl.textContent = `Saved photo for "${cat}".`;
+    } catch (err) {
+      errEl.textContent = err && err.message ? err.message : "Failed to save category photo.";
+    }
+  }
+});
 
 function drawPays() {
   $("payList").innerHTML = payments.map((p, i) =>
@@ -1036,7 +1183,7 @@ $("pSave").onclick = async () => {
     }
 
     if (!categories.includes(cat)) {
-      await STARK_DB.saveCategories([...categories, cat]);
+      await STARK_DB.saveCategories([...categories, cat], categoryImages);
       categories = STARK_DB.getCategories();
     }
 
@@ -1115,6 +1262,7 @@ $("saveAllSettings").onclick = async () => {
     });
     const settings = {
       categories,
+      categoryImages,
       heroImage: cleanSlides[0]?.image || "",
       heroSlides: cleanSlides,
       supportPhone,
