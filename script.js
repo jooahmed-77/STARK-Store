@@ -366,20 +366,59 @@ function getAvailableCategories() {
   return [...new Set([...dbCats, ...prodCats])];
 }
 
+function getCategoryImagesMap() {
+  try {
+    if (window.STARK_DB?.getCategoryImages) {
+      return window.STARK_DB.getCategoryImages() || {};
+    }
+    const raw = localStorage.getItem("stark_settings_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return parsed?.categoryImages || parsed?.category_images || {};
+    }
+  } catch {}
+  return {};
+}
+
+function getCategoryFallbackImg(cat, map) {
+  const upper = String(cat || "").trim().toUpperCase();
+  if (map[upper]) return map[upper];
+  const matchedProd = products.find(
+    (p) => String(p.category || p.tag || "").trim().toUpperCase() === upper && (p.image || p.images?.[0])
+  );
+  return matchedProd ? (matchedProd.image || matchedProd.images?.[0] || "") : "";
+}
+
 function renderCategoriesBar() {
   const bar = $("#categoryBar");
   if (!bar) return;
   const cats = getAvailableCategories();
+  const catImgMap = getCategoryImagesMap();
   const list = ["ALL", ...cats];
+
   bar.innerHTML = list
     .map((cat) => {
       const isActive = activeCategory === cat;
-      const label = cat === "ALL" ? "All" : cat;
-      return `<button type="button" class="cat-pill ${isActive ? "on" : ""}" data-cat="${cat}">${label}</button>`;
+      const isAll = cat === "ALL";
+      const label = isAll ? "ALL" : cat;
+      const imgSrc = isAll ? "" : getCategoryFallbackImg(cat, catImgMap);
+      const safeLabel = label.replace(/"/g, "&quot;");
+      const mediaHTML = isAll
+        ? `<span class="cat-card-fallback">ALL</span>`
+        : imgSrc
+          ? `<img src="${imgSrc.replace(/"/g, "&quot;")}" alt="${safeLabel}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="cat-card-fallback" style="display:none;">${safeLabel.slice(0, 2)}</span>`
+          : `<span class="cat-card-fallback">${safeLabel.slice(0, 2)}</span>`;
+
+      return `
+        <button type="button" class="cat-card ${isActive ? "on" : ""}" data-cat="${safeLabel}" aria-pressed="${isActive}">
+          <span class="cat-card-media">${mediaHTML}</span>
+          <span class="cat-card-label">${label}</span>
+        </button>
+      `;
     })
     .join("");
 
-  $$(".cat-pill", bar).forEach((btn) => {
+  $$(".cat-card", bar).forEach((btn) => {
     btn.addEventListener("click", () => {
       activeCategory = btn.dataset.cat || "ALL";
       renderCategoriesBar();
@@ -530,6 +569,7 @@ $("#prev")?.addEventListener("click", () => {
 window.addEventListener("storage", (e) => {
   if (e.key === "stark_settings_v1") {
     showSlide(slideIndex);
+    renderCategoriesBar();
   }
 });
 
