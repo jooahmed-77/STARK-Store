@@ -9,6 +9,11 @@ window.STARK_DB = (() => {
 
   const DEFAULT_CATEGORIES = ["HOODIES", "WATCHES", "PERFUMES"];
   const DEFAULT_SUPPORT_PHONE = "+20 120 219 9308";
+  const DEFAULT_PROMO_BAR = [
+    "شحن مجاني للطلبات فوق 2000 جنيه",
+    "معاينة وتجربة قبل الاستلام",
+    "خصومات حصرية على أحدث دروب STARK"
+  ];
 
   const DEFAULT_HERO_SLIDES = [
     { image: "", text: "" },
@@ -26,6 +31,8 @@ window.STARK_DB = (() => {
   const DEFAULT_SETTINGS = {
     heroImage: "",
     heroSlides: clone(DEFAULT_HERO_SLIDES),
+    promoBar: [...DEFAULT_PROMO_BAR],
+    productVideos: [],
     categories: [...DEFAULT_CATEGORIES],
     categoryImages: {},
     supportPhone: DEFAULT_SUPPORT_PHONE,
@@ -90,6 +97,33 @@ window.STARK_DB = (() => {
 
   function hasAnySlideData(slides) {
     return Array.isArray(slides) && slides.some((s) => Boolean((s?.image || "").trim() || (s?.text || "").trim()));
+  }
+
+  function normalizePromoBar(rawPromo) {
+    if (Array.isArray(rawPromo)) {
+      const cleaned = rawPromo.map((x) => String(x || "").trim()).filter(Boolean);
+      return cleaned.length ? cleaned : [...DEFAULT_PROMO_BAR];
+    }
+    if (typeof rawPromo === "string") {
+      const parts = rawPromo.split(/\r?\n|\|/).map((x) => x.trim()).filter(Boolean);
+      return parts.length ? parts : [...DEFAULT_PROMO_BAR];
+    }
+    return [...DEFAULT_PROMO_BAR];
+  }
+
+  function normalizeProductVideos(rawVideos) {
+    if (!Array.isArray(rawVideos)) return [];
+    return rawVideos
+      .filter((v) => v && typeof v === "object" && String(v.videoUrl || v.url || v.video || "").trim())
+      .map((v, idx) => ({
+        id: String(v.id || `vid_${idx + 1}`),
+        title: String(v.title || "").trim(),
+        videoUrl: String(v.videoUrl || v.url || v.video || "").trim(),
+        productId: String(v.productId || v.product_id || "").trim(),
+        price: Number(v.price || 0),
+        oldPrice: Number(v.oldPrice || v.old_price || 0),
+        thumb: String(v.thumb || v.image || "").trim()
+      }));
   }
 
   function normalizeCategories(rawCats) {
@@ -274,10 +308,14 @@ window.STARK_DB = (() => {
     const heroSlides = normalizeHeroSlides(rawSlides, singleHero);
     const resolvedHero = singleHero || heroSlides[0]?.image || "";
     const supportPhone = normalizeSupportPhone(s.support_phone ?? s.supportPhone);
+    const rawPromo = s.promo_bar ?? s.promoBar;
+    const rawVideos = s.product_videos ?? s.productVideos;
 
     return {
       heroImage: resolvedHero,
       heroSlides,
+      promoBar: normalizePromoBar(rawPromo),
+      productVideos: normalizeProductVideos(rawVideos),
       categories: normalizeCategories(rawCats),
       categoryImages: normalizeCategoryImages(rawCatImgs),
       supportPhone,
@@ -350,9 +388,21 @@ window.STARK_DB = (() => {
           ? (hasAnySlideData(dbSlides) ? dbSlides : (hasAnySlideData(localSlides) ? localSlides : dbSlides))
           : (hasAnySlideData(localSlides) ? localSlides : dbSlides);
 
+        const hasDbPromo = Array.isArray(row.promo_bar ?? row.promoBar) && (row.promo_bar ?? row.promoBar).length > 0;
+        const mergedPromo = hasDbPromo
+          ? (row.promo_bar ?? row.promoBar)
+          : (localSettings?.promoBar || DEFAULT_PROMO_BAR);
+
+        const hasDbVideos = Array.isArray(row.product_videos ?? row.productVideos) && (row.product_videos ?? row.productVideos).length > 0;
+        const mergedVideos = hasDbVideos
+          ? (row.product_videos ?? row.productVideos)
+          : (localSettings?.productVideos || []);
+
         const mergedRaw = {
           ...row,
           heroSlides: mergedSlides,
+          promoBar: mergedPromo,
+          productVideos: mergedVideos,
           categories: Array.isArray(row.categories) && row.categories.length
             ? row.categories
             : (Array.isArray(localSavedCats) && localSavedCats.length ? localSavedCats : DEFAULT_CATEGORIES),
@@ -452,6 +502,8 @@ window.STARK_DB = (() => {
       id: "main",
       hero_image: merged.heroImage || merged.heroSlides?.[0]?.image || "",
       hero_slides: merged.heroSlides,
+      promo_bar: merged.promoBar,
+      product_videos: merged.productVideos,
       categories: merged.categories,
       category_images: merged.categoryImages,
       support_phone: merged.supportPhone,
@@ -477,6 +529,8 @@ window.STARK_DB = (() => {
       const stripped = { ...fullPayload };
       if (msg.includes("support_phone")) delete stripped.support_phone;
       if (msg.includes("category_images")) delete stripped.category_images;
+      if (msg.includes("promo_bar")) delete stripped.promo_bar;
+      if (msg.includes("product_videos")) delete stripped.product_videos;
       if (Object.keys(stripped).length !== Object.keys(fullPayload).length) {
         try {
           await tryPost(stripped);
@@ -545,6 +599,41 @@ window.STARK_DB = (() => {
     return `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${objectPath}`;
   }
 
+  async function uploadVideo(fileOrBlob, folder = "videos") {
+    if (!fileOrBlob) return "";
+    if (!isConfigured()) {
+      return fileOrBlob instanceof Blob ? URL.createObjectURL(fileOrBlob) : String(fileOrBlob);
+    }
+    const blob = fileOrBlob;
+    let ext = "mp4";
+    if (blob.name && blob.name.includes(".")) {
+      ext = blob.name.split(".").pop().toLowerCase();
+    } else if (blob.type && blob.type.includes("/")) {
+      ext = blob.type.split("/")[1];
+    }
+    const safeFolder = String(folder || "videos").replace(/[^a-zA-Z0-9_-]/g, "");
+    const objectPath = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const uploadUrl = `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}`;
+
+    const res = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${ANON_KEY}`,
+        "Content-Type": blob.type || "video/mp4",
+        "x-upsert": "true"
+      },
+      body: blob
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      throw new Error(`Video upload (${res.status}): ${errBody || res.statusText}`);
+    }
+
+    return `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${objectPath}`;
+  }
+
   async function getAdminData() {
     if (isConfigured()) await init(state.products);
     return {
@@ -580,7 +669,7 @@ window.STARK_DB = (() => {
         {
           title: payload.title || payload.name || "Product",
           colorName: payload.colorName || "Default",
-          size: it.size || "ONE SIZE",
+          size: payload.size || "ONE SIZE",
           qty,
           price,
           img: payload.img || payload.image || ""
@@ -687,6 +776,7 @@ window.STARK_DB = (() => {
     uid,
     getLastError,
     uploadImage,
+    uploadVideo,
     getProducts,
     saveProducts,
     getCategories,
