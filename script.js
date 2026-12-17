@@ -1,6 +1,11 @@
 /* ===== DEFAULT CONTENT FALLBACK ===== */
 const FIXED_HERO_TITLE = "WELCOME TO STARK";
 const DEFAULT_SUPPORT_PHONE = "+20 120 219 9308";
+const DEFAULT_PROMO_ITEMS = [
+  "شحن مجاني للطلبات فوق 2000 جنيه",
+  "معاينة وتجربة قبل الاستلام",
+  "خصومات حصرية على أحدث دروب STARK"
+];
 
 const HERO_SLIDES = [
   {
@@ -65,6 +70,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (n) => Number(n || 0).toLocaleString("en-US") + " EGP";
+const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function isProductSoldOut(product) {
   const inv = product?.inventory;
@@ -351,6 +357,35 @@ adminAuthForm?.addEventListener("submit", (e) => {
   }
 });
 
+/* ---------- Moving Promo Bar under Hero ---------- */
+function getPromoItems() {
+  try {
+    const st = window.STARK_DB?.getSettings ? window.STARK_DB.getSettings() : null;
+    if (Array.isArray(st?.promoBar) && st.promoBar.length) {
+      return st.promoBar.map((x) => String(x || "").trim()).filter(Boolean);
+    }
+    const raw = localStorage.getItem("stark_settings_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const list = parsed?.promoBar || parsed?.promo_bar;
+      if (Array.isArray(list) && list.length) {
+        return list.map((x) => String(x || "").trim()).filter(Boolean);
+      }
+    }
+  } catch {}
+  return DEFAULT_PROMO_ITEMS;
+}
+
+function renderPromoBar() {
+  const track = $("#promoTrack");
+  if (!track) return;
+  const items = getPromoItems();
+  const singleChunk = items
+    .map((txt) => `<span class="promo-item">${escHtml(txt)}</span><span class="promo-sep" aria-hidden="true">✦</span>`)
+    .join("");
+  track.innerHTML = `<div class="promo-group">${singleChunk}</div><div class="promo-group" aria-hidden="true">${singleChunk}</div>`;
+}
+
 /* ---------- Search & Categories ---------- */
 let products = [];
 let activeCategory = "ALL";
@@ -402,11 +437,11 @@ function renderCategoriesBar() {
       const isAll = cat === "ALL";
       const label = isAll ? "ALL" : cat;
       const imgSrc = isAll ? "" : getCategoryFallbackImg(cat, catImgMap);
-      const safeLabel = label.replace(/"/g, "&quot;");
+      const safeLabel = escHtml(label);
       const mediaHTML = isAll
         ? `<span class="cat-card-fallback">ALL</span>`
         : imgSrc
-          ? `<img src="${imgSrc.replace(/"/g, "&quot;")}" alt="${safeLabel}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="cat-card-fallback" style="display:none;">${safeLabel.slice(0, 2)}</span>`
+          ? `<img src="${escHtml(imgSrc)}" alt="${safeLabel}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="cat-card-fallback" style="display:none;">${safeLabel.slice(0, 2)}</span>`
           : `<span class="cat-card-fallback">${safeLabel.slice(0, 2)}</span>`;
 
       return `
@@ -569,7 +604,9 @@ $("#prev")?.addEventListener("click", () => {
 window.addEventListener("storage", (e) => {
   if (e.key === "stark_settings_v1") {
     showSlide(slideIndex);
+    renderPromoBar();
     renderCategoriesBar();
+    renderProductVideos();
   }
 });
 
@@ -596,11 +633,11 @@ function getProductImages(product) {
 function sliderHTML(product) {
   const imgs = getProductImages(product);
   const slides = imgs.map(
-    (src) => `<div class="slide"><img src="${src}" alt="${product.title || product.name}" loading="lazy"></div>`
+    (src) => `<div class="slide"><img src="${escHtml(src)}" alt="${escHtml(product.title || product.name)}" loading="lazy"></div>`
   );
   if (product.video) {
     slides.push(
-      `<div class="slide"><video src="${product.video}" controls playsinline preload="metadata"></video></div>`
+      `<div class="slide"><video src="${escHtml(product.video)}" controls playsinline preload="metadata"></video></div>`
     );
   }
   const hasMultiple = slides.length > 1;
@@ -757,7 +794,7 @@ function openCheckoutModal() {
           .map(
             (item) => `
               <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;">
-                <span>${item.title || item.name || "Item"} (${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1})${item.oldPrice && Number(item.oldPrice) > Number(item.price) ? ` <span class="offer-tag">OFFER</span>` : ""}</span>
+                <span>${escHtml(item.title || item.name || "Item")} (${escHtml(item.colorName || "-")} · ${escHtml(item.size || "-")} × ${item.qty || 1})${item.oldPrice && Number(item.oldPrice) > Number(item.price) ? ` <span class="offer-tag">OFFER</span>` : ""}</span>
                 <b>${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
               </div>`
           )
@@ -831,10 +868,10 @@ function openCheckoutModal() {
       </div>
 
       <div class="checkout-summary">
-        <div><b>Name:</b> ${customerName}</div>
-        <div><b>Phone:</b> ${phone}</div>
-        <div><b>Governorate:</b> ${governorate}</div>
-        <div><b>Address:</b> ${address}</div>
+        <div><b>Name:</b> ${escHtml(customerName)}</div>
+        <div><b>Phone:</b> ${escHtml(phone)}</div>
+        <div><b>Governorate:</b> ${escHtml(governorate)}</div>
+        <div><b>Address:</b> ${escHtml(address)}</div>
         <div style="margin-top:6px;"><b>Total:</b> ${fmt(subtotal)}</div>
       </div>
 
@@ -878,10 +915,10 @@ function openCartModal() {
                 const hasOffer = Boolean(item.oldPrice && Number(item.oldPrice) > Number(item.price));
                 return `
                   <div class="bag-card">
-                    ${thumbSrc ? `<img class="bag-thumb" src="${thumbSrc}" alt="${item.title || "Product"}">` : `<div class="bag-thumb"></div>`}
+                    ${thumbSrc ? `<img class="bag-thumb" src="${escHtml(thumbSrc)}" alt="${escHtml(item.title || "Product")}">` : `<div class="bag-thumb"></div>`}
                     <div>
-                      <b style="display:block;font-size:15px;">${item.title || item.name || "Product"}${hasOffer ? ` <span class="offer-tag">OFFER</span>` : ""}</b>
-                      <div class="muted" style="font-size:13px;margin:2px 0 6px;">${item.colorName || "-"} · ${item.size || "-"} × ${item.qty || 1}</div>
+                      <b style="display:block;font-size:15px;">${escHtml(item.title || item.name || "Product")}${hasOffer ? ` <span class="offer-tag">OFFER</span>` : ""}</b>
+                      <div class="muted" style="font-size:13px;margin:2px 0 6px;">${escHtml(item.colorName || "-")} · ${escHtml(item.size || "-")} × ${item.qty || 1}</div>
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                         <b style="font-size:15px;">${fmt(Number(item.price || 0) * Number(item.qty || 1))}</b>
                         <button type="button" class="btn btn-dark small rm-cart" data-idx="${index}">Remove</button>
@@ -980,15 +1017,15 @@ function renderProducts() {
     const card = document.createElement("article");
     card.className = "card";
     card.innerHTML = `
-      <div class="thumb" data-href="${href}">
+      <div class="thumb" data-href="${escHtml(href)}">
         ${sliderHTML(product)}
         <button class="heart" type="button" aria-label="Add to wishlist">
           <svg viewBox="0 0 24 24"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.5A4.5 4.5 0 0120 9c0 6-8 11-8 11z"/></svg>
         </button>
       </div>
-      <h4 data-href="${href}">${title}</h4>
+      <h4 data-href="${escHtml(href)}">${escHtml(title)}</h4>
       <div class="price">${priceHTML(product)}</div>
-      <div class="more"><a class="card-btn" href="${href}">View details</a></div>
+      <div class="more"><a class="card-btn" href="${escHtml(href)}">View details</a></div>
     `;
 
     wireSlider(card);
@@ -1003,6 +1040,90 @@ function renderProducts() {
       window.location.href = href;
     });
     grid.appendChild(card);
+  });
+}
+
+/* ---------- Large Product Videos Section ---------- */
+function getProductVideosList() {
+  try {
+    const st = window.STARK_DB?.getSettings ? window.STARK_DB.getSettings() : null;
+    if (Array.isArray(st?.productVideos)) return st.productVideos;
+    const raw = localStorage.getItem("stark_settings_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const list = parsed?.productVideos || parsed?.product_videos;
+      if (Array.isArray(list)) return list;
+    }
+  } catch {}
+  return [];
+}
+
+function renderProductVideos() {
+  const sec = $("#videoReels");
+  const scroller = $("#reelsScroller");
+  if (!sec || !scroller) return;
+
+  const videos = getProductVideosList().filter((v) => v && String(v.videoUrl || "").trim());
+  if (!videos.length) {
+    sec.style.display = "none";
+    scroller.innerHTML = "";
+    return;
+  }
+
+  sec.style.display = "block";
+  scroller.innerHTML = videos
+    .map((v, idx) => {
+      const linkedProd = products.find((p) => String(p.id) === String(v.productId || ""));
+      const title = String(v.title || linkedProd?.title || `Product Video ${idx + 1}`).trim();
+      const pricing = linkedProd ? getEffectiveProductPricing(linkedProd) : {
+        price: Number(v.price || 0),
+        oldPrice: Number(v.oldPrice || 0)
+      };
+      const pct = pricing.price && pricing.oldPrice && pricing.oldPrice > pricing.price
+        ? Math.round(((pricing.oldPrice - pricing.price) / pricing.oldPrice) * 100)
+        : 0;
+      const thumbSrc = String(v.thumb || linkedProd?.image || linkedProd?.images?.[0] || "").trim();
+      const targetHref = linkedProd
+        ? productUrl(linkedProd, products.indexOf(linkedProd))
+        : (v.productId ? `product.html?id=${encodeURIComponent(v.productId)}` : "#trending");
+
+      return `
+        <article class="reel-card">
+          <div class="reel-media">
+            <video src="${escHtml(v.videoUrl)}" autoplay loop muted playsinline preload="metadata"></video>
+            <button type="button" class="reel-mute-btn" aria-label="Toggle sound" data-muted="true">🔇</button>
+          </div>
+          <div class="reel-overlay">
+            <div class="reel-overlay-top">
+              <div class="reel-info">
+                <div class="reel-title">${escHtml(title)}</div>
+                <div class="reel-prices">
+                  ${pricing.price > 0 ? `<span class="reel-price">${fmt(pricing.price)}</span>` : ""}
+                  ${pricing.oldPrice > pricing.price ? `<span class="reel-old">${fmt(pricing.oldPrice)}</span>` : ""}
+                  ${pct > 0 ? `<span class="reel-disc">-${pct}%</span>` : ""}
+                </div>
+              </div>
+              ${thumbSrc ? `<img class="reel-mini-thumb" src="${escHtml(thumbSrc)}" alt="${escHtml(title)}">` : ""}
+            </div>
+            <a class="reel-cta" href="${escHtml(targetHref)}">شوف المنتج</a>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  $$(".reel-card", scroller).forEach((card) => {
+    const vid = $("video", card);
+    const muteBtn = $(".reel-mute-btn", card);
+    muteBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!vid) return;
+      vid.muted = !vid.muted;
+      if (!vid.muted) {
+        vid.play().catch(() => {});
+      }
+      muteBtn.textContent = vid.muted ? "🔇" : "🔊";
+    });
   });
 }
 
@@ -1077,13 +1198,17 @@ $("#nlForm")?.addEventListener("submit", (e) => {
   updateCartBadge();
   initWhatsAppSupportWidget();
   showSlide(slideIndex);
+  renderPromoBar();
   renderCategoriesBar();
+  renderProductVideos();
   if (window.STARK_DB) {
     await window.STARK_DB.init([]);
     products = window.STARK_DB.getProducts();
   }
   initWhatsAppSupportWidget();
   showSlide(slideIndex);
+  renderPromoBar();
   renderCategoriesBar();
   renderProducts();
+  renderProductVideos();
 })();
