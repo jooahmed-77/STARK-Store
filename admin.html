@@ -63,6 +63,8 @@
     .stock-input { width: 72px; text-align: center; padding: 6px 8px; }
     .ord { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #ffffff; }
     .ord-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .vid-item-card { border: 1px solid #e2e2de; border-radius: 10px; padding: 12px; background: #fafaf8; margin-bottom: 10px; }
+    .vid-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .hide { display: none; }
     .msg { color: #b91c1c; font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 10px; }
     .ok { color: #15803d; font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 8px; }
@@ -204,6 +206,20 @@
 
     <section id="t-settings" class="hide">
       <div class="card">
+        <h3>Moving Promo Bar / شريط العروض المتحرك</h3>
+        <p style="color: #666; margin-top: 0;">Each line is a promo message in the moving bar under the Hero.</p>
+        <textarea id="promoBarText" rows="4" placeholder="شحن مجاني للطلبات فوق 2000 جنيه&#10;معاينة وتجربة قبل الاستلام"></textarea>
+      </div>
+
+      <div class="card">
+        <h3>Product Videos / فيديوهات المنتجات الكبيرة</h3>
+        <p style="color: #666; margin-top: 0;">Add, edit, or remove product videos shown below the products grid.</p>
+        <div id="productVideosEditor"></div>
+        <button class="b alt sm" id="addVideoItemBtn" type="button">+ Add product video</button>
+        <div class="msg" id="vidErr"></div>
+      </div>
+
+      <div class="card">
         <h3>Hero Banner Slides (3 Slides + Text)</h3>
         <p style="color: #666; margin-top: 0;">Set up to 3 hero images and optional text under each image (leave text empty to keep default).</p>
 
@@ -318,7 +334,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EGP = (n) => Number(n || 0).toLocaleString() + " EGP";
 
-let products = [], orders = [], users = [], categories = [], categoryImages = {}, editingId = null, colors = [], payments = [], currentInv = {}, volumePricing = {};
+let products = [], orders = [], users = [], categories = [], categoryImages = {}, editingId = null, colors = [], payments = [], currentInv = {}, volumePricing = {}, productVideos = [];
 let heroSlides = [
   { image: "", text: "" },
   { image: "", text: "" },
@@ -459,7 +475,7 @@ function renderVolumePricingRows() {
       </div>`;
   }).join("");
 
-  wrap.querySelectorAll(".vol-row").forEach((row) => {
+  wrap.querySelectorAll(".vol-row").forEach((row, idx) => {
     const updateEntry = () => {
       const lbl = (row.querySelector(".vol-label")?.value || "").trim().toUpperCase();
       const prc = Number(row.querySelector(".vol-price")?.value || 0);
@@ -655,6 +671,130 @@ function collectHeroSlidesFromDOM() {
   });
 }
 
+/* ---------- Product Videos Editor ---------- */
+function renderProductVideosEditor() {
+  const wrap = $("productVideosEditor");
+  if (!wrap) return;
+
+  if (!productVideos.length) {
+    wrap.innerHTML = `<p style="color:#666;font-size:12px;margin:6px 0 10px;">No product videos added yet. Click "+ Add product video".</p>`;
+    return;
+  }
+
+  const prodOptions = `<option value="">-- Linked product (optional) --</option>` +
+    products.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join("");
+
+  wrap.innerHTML = productVideos.map((v, idx) => `
+    <div class="vid-item-card" data-vidx="${idx}">
+      <div class="vid-item-top">
+        <b>Video #${idx + 1}</b>
+        <button type="button" class="b red sm rm-vid-btn" data-vidx="${idx}">Delete video</button>
+      </div>
+      <div class="grid">
+        <div>
+          <label>Title / اسم المنتج</label>
+          <input type="text" class="vid-title" value="${esc(v.title || "")}" placeholder="e.g. سنيكرز كاجوال" />
+        </div>
+        <div>
+          <label>Linked Product (لفتح صفحة المنتج)</label>
+          <select class="vid-prod" data-sel-prod="${esc(v.productId || "")}">${prodOptions}</select>
+        </div>
+        <div>
+          <label>Price (EGP)</label>
+          <input type="number" min="0" class="vid-price" value="${esc(v.price || "")}" placeholder="e.g. 419" />
+        </div>
+        <div>
+          <label>Old Price (EGP — للخصم)</label>
+          <input type="number" min="0" class="vid-old" value="${esc(v.oldPrice || "")}" placeholder="e.g. 509" />
+        </div>
+      </div>
+      <div class="crow" style="margin-top:8px;">
+        <input type="text" class="vid-url" value="${esc(v.videoUrl || "")}" placeholder="Video URL (.mp4)" style="flex:1;min-width:200px;" />
+        <input type="file" class="vid-file" accept="video/*" />
+      </div>
+      <div class="crow" style="margin-top:4px;margin-bottom:0;">
+        <input type="text" class="vid-thumb" value="${esc(v.thumb || "")}" placeholder="Small preview image URL (optional)" style="flex:1;min-width:200px;" />
+      </div>
+    </div>
+  `).join("");
+
+  wrap.querySelectorAll(".vid-item-card").forEach((card, idx) => {
+    const sel = card.querySelector(".vid-prod");
+    if (sel && productVideos[idx]?.productId) {
+      sel.value = productVideos[idx].productId;
+    }
+
+    const syncCard = () => {
+      const chosenProdId = card.querySelector(".vid-prod")?.value || "";
+      const matched = products.find((p) => String(p.id) === String(chosenProdId));
+      const rawTitle = card.querySelector(".vid-title")?.value.trim() || "";
+      const rawPrice = Number(card.querySelector(".vid-price")?.value || 0);
+      const rawOld = Number(card.querySelector(".vid-old")?.value || 0);
+      const rawThumb = card.querySelector(".vid-thumb")?.value.trim() || "";
+
+      productVideos[idx] = {
+        ...productVideos[idx],
+        id: productVideos[idx]?.id || `vid_${idx + 1}`,
+        title: rawTitle || matched?.title || "",
+        productId: chosenProdId,
+        price: rawPrice || Number(matched?.price || 0),
+        oldPrice: rawOld || Number(matched?.oldPrice || 0),
+        videoUrl: card.querySelector(".vid-url")?.value.trim() || "",
+        thumb: rawThumb || matched?.image || ""
+      };
+    };
+
+    card.querySelectorAll("input, select").forEach((el) => {
+      if (el.classList.contains("vid-file")) return;
+      el.addEventListener("input", syncCard);
+      el.addEventListener("change", () => {
+        if (el.classList.contains("vid-prod") && el.value) {
+          const matched = products.find((p) => String(p.id) === String(el.value));
+          if (matched) {
+            if (!card.querySelector(".vid-title").value.trim()) card.querySelector(".vid-title").value = matched.title || "";
+            if (!Number(card.querySelector(".vid-price").value)) card.querySelector(".vid-price").value = matched.price || "";
+            if (!Number(card.querySelector(".vid-old").value) && matched.oldPrice) card.querySelector(".vid-old").value = matched.oldPrice;
+            if (!card.querySelector(".vid-thumb").value.trim() && matched.image) card.querySelector(".vid-thumb").value = matched.image;
+          }
+        }
+        syncCard();
+      });
+    });
+
+    card.querySelector(".vid-file")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      $("vidErr").textContent = `Uploading video #${idx + 1} to Supabase Storage...`;
+      try {
+        const uploadedUrl = await STARK_DB.uploadVideo(file, "videos");
+        card.querySelector(".vid-url").value = uploadedUrl;
+        syncCard();
+        $("vidErr").textContent = "";
+      } catch (err) {
+        $("vidErr").textContent = err && err.message ? err.message : "Failed to upload video.";
+      }
+    });
+
+    card.querySelector(".rm-vid-btn")?.addEventListener("click", () => {
+      productVideos.splice(idx, 1);
+      renderProductVideosEditor();
+    });
+  });
+}
+
+$("addVideoItemBtn")?.addEventListener("click", () => {
+  productVideos.push({
+    id: STARK_DB.uid("vid"),
+    title: "",
+    productId: "",
+    price: 0,
+    oldPrice: 0,
+    videoUrl: "",
+    thumb: ""
+  });
+  renderProductVideosEditor();
+});
+
 function drawCategories() {
   const wrap = $("catCards");
   if (wrap) {
@@ -718,6 +858,16 @@ function loadSettingsUI() {
     };
   });
   updateAllHeroSlidesUI();
+
+  if ($("promoBarText")) {
+    const promoArr = Array.isArray(st.promoBar) && st.promoBar.length
+      ? st.promoBar
+      : ["شحن مجاني للطلبات فوق 2000 جنيه", "معاينة وتجربة قبل الاستلام"];
+    $("promoBarText").value = promoArr.join("\n");
+  }
+
+  productVideos = Array.isArray(st.productVideos) ? st.productVideos.map((v) => ({ ...v })) : [];
+  renderProductVideosEditor();
 
   if ($("supportPhone")) {
     $("supportPhone").value = st.supportPhone || "+20 120 219 9308";
@@ -1254,6 +1404,28 @@ $("saveAllSettings").onclick = async () => {
     heroSlides = cleanSlides;
     updateAllHeroSlidesUI();
 
+    const promoList = ($("promoBarText")?.value || "")
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+
+    const cleanVideos = productVideos
+      .map((v, i) => {
+        const card = document.querySelector(`.vid-item-card[data-vidx="${i}"]`);
+        const chosenProdId = card?.querySelector(".vid-prod")?.value || v.productId || "";
+        const matched = products.find((p) => String(p.id) === String(chosenProdId));
+        return {
+          id: v.id || `vid_${i + 1}`,
+          title: (card?.querySelector(".vid-title")?.value || v.title || matched?.title || "").trim(),
+          productId: chosenProdId,
+          price: Number(card?.querySelector(".vid-price")?.value ?? v.price ?? matched?.price ?? 0) || 0,
+          oldPrice: Number(card?.querySelector(".vid-old")?.value ?? v.oldPrice ?? matched?.oldPrice ?? 0) || 0,
+          videoUrl: (card?.querySelector(".vid-url")?.value || v.videoUrl || "").trim(),
+          thumb: (card?.querySelector(".vid-thumb")?.value || v.thumb || matched?.image || "").trim()
+        };
+      })
+      .filter((v) => v.videoUrl);
+
     const supportPhone = String($("supportPhone")?.value || "").trim() || "+20 120 219 9308";
 
     const discounts = $("discountsText").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map((line) => {
@@ -1265,6 +1437,8 @@ $("saveAllSettings").onclick = async () => {
       categoryImages,
       heroImage: cleanSlides[0]?.image || "",
       heroSlides: cleanSlides,
+      promoBar: promoList,
+      productVideos: cleanVideos,
       supportPhone,
       payments,
       shipping: {
