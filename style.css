@@ -888,17 +888,18 @@ svg {
   color: #ffffff;
 }
 
-/* Large Product Videos Section */
+/* Large Product Videos Section - Side-by-Side Reels */
 .video-reels {
   padding: 28px var(--pad) 0;
 }
 
 .reels-scroller {
   display: flex;
-  gap: 14px;
+  gap: 10px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 4px;
 }
 
@@ -908,14 +909,62 @@ svg {
 
 .reel-card {
   position: relative;
-  flex: 0 0 84%;
-  max-width: 390px;
-  height: 540px;
+  flex: 0 0 calc((100% - 10px) / 1.18);
+  width: calc((100% - 10px) / 1.18);
+  max-width: none;
+  height: 440px;
   border-radius: 16px;
   overflow: hidden;
   background: #111111;
   scroll-snap-align: start;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+@media (max-width: 759px) {
+  .reels-scroller {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc(50% - 5px);
+    gap: 10px;
+  }
+
+  .reel-card {
+    flex: none;
+    width: auto;
+    height: 360px;
+  }
+
+  .reel-overlay {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    padding: 8px;
+    border-radius: 11px;
+  }
+
+  .reel-title {
+    font-size: 12.5px;
+  }
+
+  .reel-price {
+    font-size: 12.5px;
+  }
+
+  .reel-old,
+  .reel-disc {
+    font-size: 10px;
+  }
+
+  .reel-mini-thumb {
+    width: 32px;
+    height: 32px;
+  }
+
+  .reel-cta {
+    height: 34px;
+    font-size: 12px;
+    margin-top: 7px;
+  }
 }
 
 .reel-media {
@@ -933,15 +982,15 @@ svg {
 
 .reel-mute-btn {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 10px;
+  right: 10px;
   z-index: 4;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: rgba(17, 17, 17, 0.65);
   color: #ffffff;
-  font-size: 16px;
+  font-size: 15px;
   display: grid;
   place-items: center;
   backdrop-filter: blur(4px);
@@ -964,7 +1013,7 @@ svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .reel-info {
@@ -983,7 +1032,7 @@ svg {
 .reel-prices {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   margin-top: 4px;
   flex-wrap: wrap;
 }
@@ -1795,9 +1844,17 @@ svg {
     font-size: 16px;
   }
 
+  .reels-scroller {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    overflow-x: visible;
+  }
+
   .reel-card {
-    flex: 0 0 360px;
-    height: 580px;
+    flex: none;
+    width: 100%;
+    height: 540px;
   }
 
   .banner {
